@@ -11,7 +11,7 @@
  <PropertyGroup Condition="'$(Configuration)' == 'Debug'"><DebugSymbols>true</DebugSymbols><DebugType>full</DebugType><Optimize>false</Optimize><OutputPath>bin\Debug\</OutputPath><DefineConstants>DEBUG;TRACE;NETFX_CORE;WINDOWS_UWP</DefineConstants></PropertyGroup>
  <PropertyGroup Condition="'$(Configuration)' == 'Release'"><DebugType>pdbonly</DebugType><Optimize>true</Optimize><OutputPath>bin\Release\</OutputPath><DefineConstants>TRACE;NETFX_CORE;WINDOWS_UWP</DefineConstants></PropertyGroup>
  <ItemGroup><Reference Include="Windows"><HintPath>$(TargetPlatformSdkPath)UnionMetadata\$(TargetPlatformVersion)\Windows.winmd</HintPath><Private>false</Private></Reference></ItemGroup>
- <ItemGroup><Compile Include="PlatformServices.cs" /><Compile Include="LibraryStore.cs" /><Compile Include="PlaybackService.cs" /></ItemGroup>
+ <ItemGroup><Compile Include="PlatformServices.cs" /><Compile Include="LibraryStore.cs" /><Compile Include="PlaybackService.cs" /><Compile Include="MegaSession.cs" /><Compile Include="MegaPlaybackIntegration.cs" /></ItemGroup>
  <ItemGroup><ProjectReference Include="..\Petrichor.Core\Petrichor.Core.csproj"><Project>{3B8D2524-C175-450A-B125-A3976EB405C9}</Project><Name>Petrichor.Core</Name></ProjectReference></ItemGroup>
  <ItemGroup><PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="6.2.14" /><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /><PackageReference Include="Microsoft.NETCore.Jit" Version="1.0.12" /></ItemGroup>
  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

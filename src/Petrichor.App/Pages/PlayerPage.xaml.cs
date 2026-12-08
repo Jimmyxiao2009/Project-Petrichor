@@ -28,6 +28,7 @@ using System;using System.Linq;using System.Threading.Tasks;using Petrichor.Core
   private void CommentsClick(object s,RoutedEventArgs e){var track=App.Playback.Queue.Current;if(track?.Id>0)Shell.Current.Navigate(typeof(CommentsPage),track);}
   private async void AddPlaylistClick(object s,RoutedEventArgs e){var track=App.Playback.Queue.Current;if(track?.Id>0)await ExecuteAsync(()=>PlaylistChooser.AddAsync(new[]{track},Token));}
   private async void DownloadClick(object s,RoutedEventArgs e){var track=App.Playback.Queue.Current;if(track?.Id>0)await ExecuteAsync(async()=>{await App.Offline.DownloadAsync(track,App.Playback.Quality,Token);Shell.Current.Notify("可在下载中查看和离线播放。");});}
+ private async void MegaShareClick(object s,RoutedEventArgs e){var track=App.Playback.Queue.Current;if(track==null){Shell.Current.Notify("请先选择一首歌曲。");return;}await ExecuteAsync(async()=>{var result=await App.MegaPlayback.ShareTrackAsync(track);App.ShareMegaResultAsync(result);Shell.Current.Notify("已创建 Mega 分享。");});}
   private async void LikeClick(object s,RoutedEventArgs e){
    var track=App.Playback.Queue.Current;if(track==null||track.Id<=0)return;
    if(!App.Api.IsLoggedIn){Shell.Current.Navigate(typeof(LoginPage));return;}

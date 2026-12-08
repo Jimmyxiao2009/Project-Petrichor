@@ -55,4 +55,6 @@ Debug 包的 `petrichor://test` 入口会在真实 UWP 进程中执行页面与�
 
 账号真实扫码授权、收藏写入、手机锁屏/后台音频及手机 TLS 仍需真机验收。
 
+Mega 集成使用公共协议，在设置中显式配置 API 地址与 App ID 后登录；播放、暂停、恢复、切歌和后台播放会映射到 Activity，歌曲/专辑/歌单可创建结构化分享与深链接。接入边界、必需 app definitions 和验证状态见 [MEGA-INTEGRATION.md](docs/MEGA-INTEGRATION.md)。
+
 

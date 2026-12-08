@@ -29,6 +29,20 @@
         <base:IconLabel Glyph="" Text="清理缓存" />
       </Button>
       <TextBlock Text="已缓存的歌曲会保留。" Foreground="{StaticResource SecondaryText}" TextWrapping="Wrap" FontSize="11" />
+      <TextBlock Text="Mega 活动与分享" Style="{StaticResource SectionTitle}" />
+      <TextBox x:Name="MegaApiBase" Header="API 地址" PlaceholderText="https://api.example.com" InputScope="Url" />
+      <TextBox x:Name="MegaAppId" Header="App ID" PlaceholderText="app-your-client-id" Margin="0,8,0,0" />
+      <ToggleSwitch x:Name="MegaEnabled" Header="启用 Mega 集成" Toggled="MegaEnabledChanged" Margin="0,12,0,0" />
+      <ToggleSwitch x:Name="MegaAllowHttp" Header="允许本地 HTTP（仅开发）" Toggled="MegaEnabledChanged" Margin="0,4,0,0" />
+      <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+        <Button x:Name="MegaSignIn" Click="MegaSignInClick" Style="{StaticResource MetroButton}">
+          <base:IconLabel Glyph="" Text="登录 Mega" />
+        </Button>
+        <Button Click="MegaShareCurrentClick" Style="{StaticResource MetroButton}" Margin="8,0,0,0">
+          <base:IconLabel Glyph="" Text="分享当前歌曲" />
+        </Button>
+      </StackPanel>
+      <TextBlock x:Name="MegaStatus" Foreground="{StaticResource SecondaryText}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
     </StackPanel>
   </ScrollViewer>
 </base:MusicPage>

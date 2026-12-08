@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Storage;
 using Windows.UI;
@@ -9,6 +10,7 @@ using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Petrichor.Core;
+using Petrichor.Core.Mega;
 using Petrichor.Uwp;
 namespace Petrichor.App
 {
@@ -17,12 +19,30 @@ namespace Petrichor.App
   public static PlaybackService Playback { get; private set; }
   public static LibraryStore History { get; private set; }
   public static OfflineLibrary Offline { get; private set; }
+  public static MegaIntegrationOptions MegaOptions { get; private set; }
+  public static MegaSession Mega { get; private set; }
+  public static MegaPlaybackIntegration MegaPlayback { get; private set; }
   internal static bool IsDiagnosticsRunning { get; set; }
   public static event EventHandler AccountChanged;
   public static void NotifyAccountChanged() => AccountChanged?.Invoke(null, EventArgs.Empty);
   public App() { InitializeComponent(); Suspending += OnSuspending; EnteredBackground += (s,e) => Shell.Current?.SetBackground(true); LeavingBackground += (s,e) => Shell.Current?.SetBackground(false); UnhandledException += OnUnhandled; }
   private void EnsureWindow() {
-   if (Api == null) { Api = new NeteaseClient(new WindowsCryptoProvider(), new VaultSessionStore()); History = new LibraryStore(); Offline = new OfflineLibrary(Api); Offline.Changed+=(s,e)=>MusicItem.RefreshCacheBadgesAsync(); Playback = new PlaybackService(Api, History) {LocalFileResolver=Offline.FindAudioAsync}; var settings=ApplicationData.Current.LocalSettings.Values; if(settings.ContainsKey("quality")) Playback.Quality=(AudioQuality)(int)settings["quality"]; if(settings.ContainsKey("repeat")) Playback.Queue.Repeat=(RepeatMode)(int)settings["repeat"]; if(settings.ContainsKey("shuffle")) Playback.Queue.Shuffle=(bool)settings["shuffle"]; }
+   if (Api == null) {
+    Api = new NeteaseClient(new WindowsCryptoProvider(), new VaultSessionStore()); History = new LibraryStore(); Offline = new OfflineLibrary(Api); Offline.Changed+=(s,e)=>MusicItem.RefreshCacheBadgesAsync(); Playback = new PlaybackService(Api, History) {LocalFileResolver=Offline.FindAudioAsync};
+    var settings=ApplicationData.Current.LocalSettings.Values;
+    if(settings.ContainsKey("quality")) Playback.Quality=(AudioQuality)(int)settings["quality"];
+    if(settings.ContainsKey("repeat")) Playback.Queue.Repeat=(RepeatMode)(int)settings["repeat"];
+    if(settings.ContainsKey("shuffle")) Playback.Queue.Shuffle=(bool)settings["shuffle"];
+    MegaOptions = new MegaIntegrationOptions {
+     Enabled = settings.ContainsKey("megaEnabled") && (bool)settings["megaEnabled"],
+     ApiBaseUrl = settings.ContainsKey("megaApiBase") ? (string)settings["megaApiBase"] : "",
+     AppId = settings.ContainsKey("megaAppId") ? (string)settings["megaAppId"] : "",
+     AllowInsecureTransport = settings.ContainsKey("megaAllowHttp") && (bool)settings["megaAllowHttp"]
+    };
+    Mega = new MegaSession(MegaOptions);
+    MegaPlayback = new MegaPlaybackIntegration(Mega, MegaOptions, Playback);
+    MegaPlayback.Error += async (s,e) => { Shell.Current?.Notify("Mega 活动同步失败，不影响本地播放。"); await LogAsync(e.Error); };
+   }
    if (!(Window.Current.Content is Shell)) Window.Current.Content = new Shell();
    ApplicationView.PreferredLaunchViewSize = new Size(420,800); ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.PreferredLaunchViewSize;
    var view = ApplicationView.GetForCurrentView(); view.SetPreferredMinSize(new Size(360,540)); view.TryResizeView(new Size(420,800));
@@ -30,11 +50,38 @@ namespace Petrichor.App
    Window.Current.Activate();
   }
   protected override void OnLaunched(LaunchActivatedEventArgs e) { if(!e.PrelaunchActivated) EnsureWindow(); }
-  protected override async void OnActivated(IActivatedEventArgs args) { EnsureWindow(); var p = args as ProtocolActivatedEventArgs; 
+  protected override async void OnActivated(IActivatedEventArgs args) { EnsureWindow(); var p = args as ProtocolActivatedEventArgs;
 #if DEBUG
  if (p?.Uri.Host == "test") await RuntimeTests.RunAsync();
 #endif
+ if (p != null && (p.Uri.Host == "track" || p.Uri.Host == "album" || p.Uri.Host == "playlist")) await HandleDeepLinkAsync(p.Uri);
  }
+  public static async Task RestoreMegaAsync() { if (Mega != null) await Mega.RestoreAsync(); }
+  private static async Task HandleDeepLinkAsync(Uri uri) {
+   try {
+    var segments = uri.AbsolutePath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+    if (segments.Length < 2 || !long.TryParse(segments[1], out var id) || id <= 0) return;
+    if (uri.Host == "track") {
+     var tracks = await Api.GetTracksAsync(new[] { id });
+     if (tracks.Count > 0) { await Playback.PlayAsync(tracks); Shell.Current.Navigate(typeof(Pages.PlayerPage)); }
+    } else if (uri.Host == "album") Shell.Current.Navigate(typeof(Pages.AlbumPage), id);
+    else if (uri.Host == "playlist") Shell.Current.Navigate(typeof(Pages.PlaylistPage), id);
+   } catch (Exception error) { Shell.Current?.Notify("无法打开分享内容。"); await LogAsync(error); }
+  }
+  private static DataTransferManager _shareManager;
+  private static MegaShareResult _pendingShare;
+  public static void ShareMegaResultAsync(MegaShareResult result) {
+   if (_shareManager == null) _shareManager = DataTransferManager.GetForCurrentView();
+   _pendingShare = result;
+   _shareManager.DataRequested -= OnShareRequested;
+   _shareManager.DataRequested += OnShareRequested;
+   DataTransferManager.ShowShareUI();
+  }
+  private static void OnShareRequested(DataTransferManager sender, DataRequestedEventArgs args) {
+   if (_pendingShare == null) return;
+   args.Request.Data.Properties.Title = _pendingShare.Title;
+   args.Request.Data.SetText("雨声 · " + _pendingShare.Title + "\n" + _pendingShare.DeepLink);
+  }
   private void OnSuspending(object sender, SuspendingEventArgs e) { /* Playback remains alive; history writes are already awaited. */ }
   private async void OnUnhandled(object sender, UnhandledExceptionEventArgs e) { e.Handled=true; Shell.Current?.Notify("出现错误，请重试当前操作。"); await LogAsync(e.Exception); }
   public static async Task LogAsync(Exception error) { try { var file=await ApplicationData.Current.LocalFolder.CreateFileAsync("errors.log",CreationCollisionOption.OpenIfExists); await FileIO.AppendTextAsync(file, DateTimeOffset.UtcNow.ToString("o")+" "+error.GetType().Name+" "+error.HResult+Environment.NewLine); } catch { } }

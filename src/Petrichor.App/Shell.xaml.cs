@@ -25,7 +25,7 @@ namespace Petrichor.App {
    clock.Tick+=(s,e)=>UpdatePlayback();
    Navigate(typeof(DiscoverPage));
   }
-  private async void OnLoaded(object sender,RoutedEventArgs e) { clock.Start(); try { await App.Offline.InitializeAsync(); await App.Api.RestoreSessionAsync(); App.NotifyAccountChanged(); } catch(Exception error) { Notify("当前无法恢复登录，可继续浏览或重新登录。"); await App.LogAsync(error); } }
+  private async void OnLoaded(object sender,RoutedEventArgs e) { clock.Start(); try { await App.Offline.InitializeAsync(); await App.Api.RestoreSessionAsync(); await App.RestoreMegaAsync(); App.NotifyAccountChanged(); } catch(Exception error) { Notify("当前无法恢复登录，可继续浏览或重新登录。"); await App.LogAsync(error); } }
   private static bool IsHome(Type type)=>type==typeof(DiscoverPage)||type==typeof(SearchPage)||type==typeof(LibraryPage)||type==typeof(SettingsPage);
   public void Navigate(Type type,object parameter=null) {
    if(ContentFrame.CurrentSourcePageType==type && parameter==null) return;

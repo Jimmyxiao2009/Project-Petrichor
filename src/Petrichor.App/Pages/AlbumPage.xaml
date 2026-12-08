@@ -29,6 +29,9 @@
         <Button Click="SaveClick" Style="{StaticResource MetroButton}">
           <base:IconLabel Glyph="" Text="收藏" />
         </Button>
+        <Button Click="MegaShareClick" Style="{StaticResource MetroButton}">
+          <base:IconLabel Glyph="" Text="分享" />
+        </Button>
       </StackPanel>
     </StackPanel>
     <Grid Grid.Row="3">

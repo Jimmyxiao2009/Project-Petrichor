@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Petrichor.Core;
+using Petrichor.Core.Mega;
 internal sealed class DesktopCrypto : ICryptoProvider, IEapiCryptoProvider {
     public byte[] Md5(byte[] bytes){using var hash=MD5.Create();return hash.ComputeHash(bytes);}
     public byte[] AesEcbPkcs7(byte[] input,byte[] key){using var aes=Aes.Create();aes.Key=key;aes.Mode=CipherMode.ECB;return aes.CreateEncryptor().TransformFinalBlock(input,0,input.Length);}
@@ -100,6 +101,15 @@ queue.Replace(new[]{new Track{Id=1},new Track{Id=4}});queue.InsertNext(new[]{new
         fake.Bodies.Enqueue("{\"code\":301}"); await ExpectApi(() => client.GetLikedTrackIdsAsync(), 301, "Expired login is surfaced");
         Check(!client.IsLoggedIn && await store.LoadAsync() == null, "Expired login removes persisted credentials");
         using (var cts = new CancellationTokenSource()) { cts.Cancel(); try { await client.SearchTracksAsync("x",ct:cts.Token); throw new Exception("Cancellation ignored"); } catch (OperationCanceledException) { Check(true, "Caller cancellation is preserved"); } }
+        var mega = new MegaPetrichorAdapter(new MegaIntegrationOptions { Enabled = true, AppId = "app-test" });
+        var trackCard = JObject.FromObject(mega.CreateTrackRegistration("123", "Rain", "Artist", "Album", 1000, "https://example.com/cover.jpg"));
+        Check((string)trackCard["content_ref"]["content_type_id"] == "petrichor.track" && (string)trackCard["content_ref"]["provider_content_id"] == "123", "Mega track card uses stable content identity");
+        Check(trackCard["payload"]["prompt"] == null && trackCard["payload"]["access_token"] == null && (string)trackCard["actions"][0]["uri"] == "petrichor://track/123", "Mega track card excludes private fields and carries a deep link");
+        Check(mega.CreateTrackDeepLink("123") == "petrichor://track/123" && mega.CreateContentDeepLink("album", "9") == "petrichor://album/9", "Mega deep links cover track and album");
+        var albumCard = JObject.FromObject(mega.CreateAlbumRegistration(9, "Album", "Artist", "https://example.com/cover.jpg"));
+        var playlistCard = JObject.FromObject(mega.CreatePlaylistRegistration(5, "Playlist", "Creator", 2, "https://example.com/cover.jpg"));
+        Check((string)albumCard["content_ref"]["content_type_id"] == "petrichor.album" && (string)playlistCard["content_ref"]["content_type_id"] == "petrichor.playlist", "Mega album and playlist cards use distinct content types");
+        Check(mega.CanCreatePayload && !mega.CanShare, "Mega payload creation does not require an access token");
         Console.WriteLine($"All {count} checks passed.");
         if (args.Contains("--live")) {
             using var live = new NeteaseClient(new LiveCrypto(), new MemorySessionStore());

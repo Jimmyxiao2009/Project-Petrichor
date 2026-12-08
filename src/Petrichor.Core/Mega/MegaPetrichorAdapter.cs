@@ -8,6 +8,9 @@ namespace Petrichor.Core.Mega
         public string ApiBaseUrl { get; set; } = string.Empty;
         public string AccessToken { get; set; } = string.Empty;
         public string AppId { get; set; } = string.Empty;
+        public string RedirectUri { get; set; } = "petrichor://auth/callback";
+        public bool AllowInsecureTransport { get; set; }
+        public string[] Scopes { get; set; } = { "profile.read", "activity.write", "content.share", "offline_access" };
     }
 
     /// <summary>Builds only user-authorized, non-sensitive Petrichor integration payloads.</summary>
@@ -20,9 +23,9 @@ namespace Petrichor.Core.Mega
             _options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
-        public bool CanShare => _options.Enabled &&
-            !string.IsNullOrWhiteSpace(_options.AccessToken) &&
-            !string.IsNullOrWhiteSpace(_options.AppId);
+        public bool CanCreatePayload => _options.Enabled && !string.IsNullOrWhiteSpace(_options.AppId);
+
+        public bool CanShare => CanCreatePayload && !string.IsNullOrWhiteSpace(_options.AccessToken);
 
         public object CreateTrackRegistration(
             string trackId,
@@ -53,30 +56,69 @@ namespace Petrichor.Core.Mega
             };
         }
 
-        public object CreatePlaybackActivity(string trackId, string title)
+        public object CreateAlbumRegistration(long albumId, string title, string artist, string artworkUrl = null)
+        {
+            EnsureEnabled();
+            var id = albumId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return new
+            {
+                content_ref = new { app_id = _options.AppId, content_type_id = "petrichor.album", provider_content_id = id },
+                card_type_id = "petrichor.album",
+                payload = new { album_id = id, title, artist, artwork_url = artworkUrl },
+                fallback_title = title,
+                fallback_url = (string)null,
+                actions = new[] { new { action_id = "open_album", label = "Open in Petrichor", uri = CreateContentDeepLink("album", id), requires_installed_app = true } },
+                audience = "self"
+            };
+        }
+
+        public object CreatePlaylistRegistration(long playlistId, string title, string creator, int trackCount, string artworkUrl = null)
+        {
+            EnsureEnabled();
+            var id = playlistId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return new
+            {
+                content_ref = new { app_id = _options.AppId, content_type_id = "petrichor.playlist", provider_content_id = id },
+                card_type_id = "petrichor.playlist",
+                payload = new { playlist_id = id, title, creator, track_count = trackCount, artwork_url = artworkUrl },
+                fallback_title = title,
+                fallback_url = (string)null,
+                actions = new[] { new { action_id = "open_playlist", label = "Open in Petrichor", uri = CreateContentDeepLink("playlist", id), requires_installed_app = true } },
+                audience = "self"
+            };
+        }
+
+        public object CreatePlaybackActivity(string trackId, string title, string state = "playing", string clientActivityId = null)
         {
             EnsureEnabled();
             return new
             {
                 activity_type_id = "petrichor.playback.started",
-                client_activity_id = Guid.NewGuid().ToString("N"),
+                client_activity_id = clientActivityId ?? Guid.NewGuid().ToString("N"),
                 content_ref = new { app_id = _options.AppId, content_type_id = "petrichor.track", provider_content_id = trackId },
                 started_at = DateTimeOffset.UtcNow,
-                payload = new { title },
+                payload = new { title, state },
                 device_id = (string)null
             };
         }
 
-        public string CreateTrackDeepLink(string trackId)
+        public string CreateTrackDeepLink(string trackId) => CreateContentDeepLink("track", trackId);
+
+        public string CreateContentDeepLink(string contentType, string providerId)
         {
-            return "petrichor://track/" + Uri.EscapeDataString(trackId);
+            if (contentType != "track" && contentType != "album" && contentType != "playlist")
+            {
+                throw new ArgumentException("Unsupported Petrichor content type.", nameof(contentType));
+            }
+
+            return "petrichor://" + contentType + "/" + Uri.EscapeDataString(providerId);
         }
 
         private void EnsureEnabled()
         {
-            if (!CanShare)
+            if (!CanCreatePayload)
             {
-                throw new InvalidOperationException("Mega integration is disabled or not authenticated.");
+                throw new InvalidOperationException("Mega integration is disabled or the app id is not configured.");
             }
         }
     }

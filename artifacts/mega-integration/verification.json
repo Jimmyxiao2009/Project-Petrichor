@@ -1,0 +1,28 @@
+﻿{
+    "generatedAtUtc":  "2026-12-08T09:10:39.0004962Z",
+    "passed":  true,
+    "results":  [
+                    {
+                        "target":  "core-tests",
+                        "configuration":  "Debug",
+                        "platform":  "AnyCPU",
+                        "exitCode":  0,
+                        "log":  "C:\\Users\\Admin\\Desktop\\Mega\\Project-Petrichor\\artifacts\\mega-integration\\core-tests.log"
+                    },
+                    {
+                        "target":  "app-build",
+                        "configuration":  "Debug",
+                        "platform":  "x86",
+                        "exitCode":  0,
+                        "log":  "C:\\Users\\Admin\\Desktop\\Mega\\Project-Petrichor\\artifacts\\mega-integration\\build-x86-debug.log"
+                    },
+                    {
+                        "target":  "app-build",
+                        "configuration":  "Release",
+                        "platform":  "ARM",
+                        "exitCode":  0,
+                        "log":  "C:\\Users\\Admin\\Desktop\\Mega\\Project-Petrichor\\artifacts\\mega-integration\\build-arm-release.log"
+                    }
+                ],
+    "note":  "Live Mega OAuth/server calls and physical Windows 10 Mobile background playback remain NOT VERIFIED."
+}

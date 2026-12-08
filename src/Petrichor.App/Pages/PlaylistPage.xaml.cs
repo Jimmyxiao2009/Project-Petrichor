@@ -6,6 +6,7 @@ using System;using System.Linq;using System.Collections.Generic;using System.Thr
   protected override async Task LoadAsync(object p){playlist=await App.Api.GetPlaylistAsync(p is Playlist?((Playlist)p).Id:Convert.ToInt64(p),Token);Title.Text=playlist.Name;Cover.Source=MusicItem.Image(playlist.CoverUrl);Subtitle.Text=(playlist.Creator?.Nickname??"云音乐")+" · "+playlist.TrackCount+" 首";Description.Text=playlist.Description??"";await FetchAsync();}
   private async Task FetchAsync(){tracks.AddRange(await App.Api.GetAllPlaylistTracksAsync(playlist,Token));if(IsCurrent)Tracks.ItemsSource=tracks.Select(MusicItem.From).ToList();}
   private async void PlayAll(object s,RoutedEventArgs e)=>await ExecuteAsync(()=>PlayTracksAsync(tracks));
+private async void MegaShareClick(object s,RoutedEventArgs e){if(playlist!=null)await ExecuteAsync(async()=>{var result=await App.MegaPlayback.SharePlaylistAsync(playlist);App.ShareMegaResultAsync(result);Shell.Current.Notify("已创建 Mega 分享。");});}
   public void SetSelectionMode(bool value){selecting=value;Tracks.SelectionMode=value?ListViewSelectionMode.Multiple:ListViewSelectionMode.None;Tracks.IsItemClickEnabled=!value;SelectionBar.Visibility=value?Visibility.Visible:Visibility.Collapsed;SelectionCount.Text="已选 "+SelectedCount;}
   public void SelectFirstTwo(){SetSelectionMode(true);foreach(var item in Tracks.Items.Take(2))Tracks.SelectedItems.Add(item);}
   public override bool HandleBack(){if(!selecting)return false;SetSelectionMode(false);return true;}
