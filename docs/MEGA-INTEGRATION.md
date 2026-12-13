@@ -15,6 +15,14 @@ MSBuild 可选属性 `MegaServiceConfig` 指向仅包含公开配置的 JSON 文
 
 2026-12-13 已在测试实例通过 HTTPS、WSS、浏览器表单授权、刷新令牌、歌曲卡片和活动的双账号 API 验证。测试使用真实服务与独立 PostgreSQL，未模拟用户在手机端的系统操作。
 
+## R10 测试签发者和本机代理
+
+本次集成基于远端 main 的 6947eee，清单版本为 0.3.3.1。集成版 5b4375d 构建 0.3.3.3。带专用测试签发者的 Live 包由 MegaApp-Ecosystem 仓库下的 `scripts/first-party/New-TestTrustPackage.ps1` 再签名，版本为 0.3.3.4。两个架构均核对了二进制及配置的哈希。没有将测试签发者写入通用构建。
+
+在 Windows 本机使用回环代理时，先检查 `CheckNetIsolation.exe LoopbackExempt -s` 是否包含实际安装的包族。桌面测试仅给 Petrichor 补了该豁免。撤销使用交付目录的 `Remove-R10PetrichorLoopback.ps1`。系统登录窗口的证书和回环行为仍需交互验证。
+
+2026-12-13 在临时 x86 .NET Native UWP 容器中运行 MegaSession 的授权码交换、刷新、凭据恢复、用户信息读取和退出，均通过。测试通过 HTTPS 表单完成账号登录与同意，替换了需要窗口的 WebAuthenticationBroker 调用。未启动播放器或使用音乐账号。
+
 ## 用户路径
 
 - 从播放器分享当前歌曲，或长按、右击搜索结果、专辑、歌手和歌单中的一首歌。系统分享面板携带 `MegaApp.ShareEnvelope`，普通分享目标可读取文本。Social 预览私有草稿，提交后绑定社区或一个会话。
