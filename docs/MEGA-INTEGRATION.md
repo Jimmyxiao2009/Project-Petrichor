@@ -9,6 +9,12 @@
 3. 在 Social 的隐私页开启活动共享，按需开启历史记录。在 Petrichor 授权下配置 `petrichor.playback.started` 的实时、历史和可见范围，在 Petrichor 设置中开启播放活动。单独分享歌曲无需开启播放活动。
 4. 登录凭据由 PasswordVault 保存并核对服务来源。旧凭据缺少来源标识时需重新登录。切换实例前先退出。不要将音乐账号凭据、音频链接或 Mega 令牌写入卡片。
 
+## 测试实例打包
+
+MSBuild 可选属性 `MegaServiceConfig` 指向仅包含公开配置的 JSON 文件。字段 `baseUrl` 使用 HTTPS 根地址，`appId` 使用该实例实际注册的 Petrichor App ID。构建会将其放入包根目录的 MegaService.json。没有设置此属性时仍可手动配置。已有地址或 App ID 均优先保留，不会因为安装新包改变连接，也不会默认开启授权或活动共享。不要在此文件中存放凭据。
+
+2026-12-13 已在测试实例通过 HTTPS、WSS、浏览器表单授权、刷新令牌、歌曲卡片和活动的双账号 API 验证。测试使用真实服务与独立 PostgreSQL，未模拟用户在手机端的系统操作。
+
 ## 用户路径
 
 - 从播放器分享当前歌曲，或长按、右击搜索结果、专辑、歌手和歌单中的一首歌。系统分享面板携带 `MegaApp.ShareEnvelope`，普通分享目标可读取文本。Social 预览私有草稿，提交后绑定社区或一个会话。
@@ -17,6 +23,6 @@
 
 ## 验证边界
 
-- `dotnet run --project tests/Petrichor.Core.Tests` 覆盖载荷和 URI 校验。ARM32 Release 0.3.3.2 使用 .NET Native，最低版本保留 10.0.15063.0。
+- `dotnet run --project tests/Petrichor.Core.Tests` 覆盖载荷和 URI 校验。ARM32 Release 0.3.3.3 使用 .NET Native，最低版本保留 10.0.15063.0。
 - 真实 PostgreSQL、OAuth 及跨账号读写测试位于 MegaApp-Ecosystem 的 `tests/Server.IntegrationTests/Content/ShareClosureTests.cs`。完整进度见同仓库 `docs/acceptance-r10.md`。
 - 仍需在真实 Windows Phone 上验证升级、浏览器授权、系统分享和协议唤起、音乐版权失败、后台音频、系统媒体键、休眠、断网与恢复。服务端测试不能替代这些操作。

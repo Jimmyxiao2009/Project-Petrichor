@@ -27,6 +27,24 @@ namespace Petrichor.App
   public static event EventHandler AccountChanged;
   public static void NotifyAccountChanged() => AccountChanged?.Invoke(null, EventArgs.Empty);
   public App() { InitializeComponent(); Suspending += OnSuspending; EnteredBackground += (s,e) => Shell.Current?.SetBackground(true); LeavingBackground += (s,e) => Shell.Current?.SetBackground(false); UnhandledException += OnUnhandled; }
+  private static void LoadMegaDefaults(MegaIntegrationOptions options) {
+   if (!string.IsNullOrWhiteSpace(options.ApiBaseUrl) || !string.IsNullOrWhiteSpace(options.AppId)) return;
+   var path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path,"MegaService.json");
+   if (!System.IO.File.Exists(path)) return;
+   try {
+    var config = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(path));
+    var address = config.Value<string>("baseUrl");
+    var id = config.Value<string>("appId");
+    if (!Uri.TryCreate(address,UriKind.Absolute,out var uri) || uri.Scheme!="https" ||
+        uri.UserInfo.Length!=0 || uri.Query.Length!=0 || uri.Fragment.Length!=0 ||
+        uri.AbsolutePath!="/" || string.IsNullOrWhiteSpace(id)) return;
+    options.ApiBaseUrl = uri.AbsoluteUri.TrimEnd('/');
+    options.AppId = id;
+   } catch (Exception error) when (error is System.IO.IOException || error is UnauthorizedAccessException ||
+       error is Newtonsoft.Json.JsonException || error is InvalidCastException) {
+    _ = LogAsync(error);
+   }
+  }
   private void EnsureWindow() {
    if (Api == null) {
     Api = new NeteaseClient(new WindowsCryptoProvider(), new VaultSessionStore()); History = new LibraryStore(); Offline = new OfflineLibrary(Api); Offline.Changed+=(s,e)=>MusicItem.RefreshCacheBadgesAsync(); Playback = new PlaybackService(Api, History) {LocalFileResolver=Offline.FindAudioAsync};
@@ -42,6 +60,7 @@ namespace Petrichor.App
      AppId = settings.ContainsKey("megaAppId") ? (string)settings["megaAppId"] : "",
      AllowInsecureTransport = settings.ContainsKey("megaAllowHttp") && (bool)settings["megaAllowHttp"]
     };
+    LoadMegaDefaults(MegaOptions);
     Mega = new MegaSession(MegaOptions);
     MegaPlayback = new MegaPlaybackIntegration(Mega, MegaOptions, Playback);
     MegaPlayback.Error += async (s,e) => await LogAsync(e.Error);
