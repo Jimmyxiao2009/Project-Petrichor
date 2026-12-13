@@ -33,6 +33,8 @@
       <TextBox x:Name="MegaApiBase" Header="API 地址" PlaceholderText="https://api.example.com" InputScope="Url" />
       <TextBox x:Name="MegaAppId" Header="App ID" PlaceholderText="app-your-client-id" Margin="0,8,0,0" />
       <ToggleSwitch x:Name="MegaEnabled" Header="启用 Mega 集成" Toggled="MegaEnabledChanged" Margin="0,12,0,0" />
+      <ToggleSwitch x:Name="MegaActivity" Header="共享收听活动" Toggled="MegaEnabledChanged" Margin="0,4,0,0" />
+      <TextBlock Text="还需在 Social 的活动隐私中选择实时、历史和可见范围。" TextWrapping="Wrap" />
       <ToggleSwitch x:Name="MegaAllowHttp" Header="允许本地 HTTP（仅开发）" Toggled="MegaEnabledChanged" Margin="0,4,0,0" />
       <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
         <Button x:Name="MegaSignIn" Click="MegaSignInClick" Style="{StaticResource MetroButton}">

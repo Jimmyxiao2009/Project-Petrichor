@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" IgnorableNamespaces="uap uap3 mp">
- <Identity Name="Petrichor.Music" Publisher="CN=Petrichor.Development" Version="0.3.3.1" />
+ <Identity Name="Petrichor.Music" Publisher="CN=Petrichor.Development" Version="0.3.3.2" />
  <mp:PhoneIdentity PhoneProductId="75f9e054-7a91-4a26-b8a3-4c68ea164a61" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
  <Properties><DisplayName>雨声 · Petrichor</DisplayName><PublisherDisplayName>Petrichor</PublisherDisplayName><Logo>Assets\StoreLogo.png</Logo></Properties>
  <Dependencies><TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.15063.0" MaxVersionTested="10.0.15063.0" /></Dependencies>

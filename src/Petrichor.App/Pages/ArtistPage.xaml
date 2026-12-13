@@ -31,7 +31,7 @@
     <Grid Grid.Row="3">
       <Pivot>
         <PivotItem Header="热门">
-          <ListView x:Name="Tracks" ItemTemplate="{StaticResource MusicRowTemplate}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="TrackClick" />
+          <ListView x:Name="Tracks" ItemTemplate="{StaticResource MusicRowTemplate}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="TrackClick" Holding="TrackHolding" RightTapped="TrackRightTapped" />
         </PivotItem>
         <PivotItem Header="专辑">
           <ListView x:Name="Albums" ItemTemplate="{StaticResource MusicRowTemplate}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="AlbumClick" />

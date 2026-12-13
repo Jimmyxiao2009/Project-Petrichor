@@ -15,6 +15,7 @@ using Petrichor.Uwp;
 namespace Petrichor.App
 {
  public sealed partial class App : Application {
+  public static Task MusicSessionReady { get; private set; }
   public static NeteaseClient Api { get; private set; }
   public static PlaybackService Playback { get; private set; }
   public static LibraryStore History { get; private set; }
@@ -29,11 +30,13 @@ namespace Petrichor.App
   private void EnsureWindow() {
    if (Api == null) {
     Api = new NeteaseClient(new WindowsCryptoProvider(), new VaultSessionStore()); History = new LibraryStore(); Offline = new OfflineLibrary(Api); Offline.Changed+=(s,e)=>MusicItem.RefreshCacheBadgesAsync(); Playback = new PlaybackService(Api, History) {LocalFileResolver=Offline.FindAudioAsync};
+    MusicSessionReady = Api.RestoreSessionAsync();
     var settings=ApplicationData.Current.LocalSettings.Values;
     if(settings.ContainsKey("quality")) Playback.Quality=(AudioQuality)(int)settings["quality"];
     if(settings.ContainsKey("repeat")) Playback.Queue.Repeat=(RepeatMode)(int)settings["repeat"];
     if(settings.ContainsKey("shuffle")) Playback.Queue.Shuffle=(bool)settings["shuffle"];
     MegaOptions = new MegaIntegrationOptions {
+     ShareActivity = settings.ContainsKey("megaActivity") && (bool)settings["megaActivity"],
      Enabled = settings.ContainsKey("megaEnabled") && (bool)settings["megaEnabled"],
      ApiBaseUrl = settings.ContainsKey("megaApiBase") ? (string)settings["megaApiBase"] : "",
      AppId = settings.ContainsKey("megaAppId") ? (string)settings["megaAppId"] : "",
@@ -41,7 +44,7 @@ namespace Petrichor.App
     };
     Mega = new MegaSession(MegaOptions);
     MegaPlayback = new MegaPlaybackIntegration(Mega, MegaOptions, Playback);
-    MegaPlayback.Error += async (s,e) => { Shell.Current?.Notify("Mega 活动同步失败，不影响本地播放。"); await LogAsync(e.Error); };
+    MegaPlayback.Error += async (s,e) => await LogAsync(e.Error);
    }
    if (!(Window.Current.Content is Shell)) Window.Current.Content = new Shell();
    ApplicationView.PreferredLaunchViewSize = new Size(420,800); ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.PreferredLaunchViewSize;
@@ -59,14 +62,25 @@ namespace Petrichor.App
   public static async Task RestoreMegaAsync() { if (Mega != null) await Mega.RestoreAsync(); }
   private static async Task HandleDeepLinkAsync(Uri uri) {
    try {
-    var segments = uri.AbsolutePath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
-    if (segments.Length < 2 || !long.TryParse(segments[1], out var id) || id <= 0) return;
+    if (!MegaPetrichorAdapter.TryParseContentLink(uri, out var id)) {
+     Shell.Current.Notify("分享链接无效。");
+     return;
+    }
     if (uri.Host == "track") {
+     await MusicSessionReady;
      var tracks = await Api.GetTracksAsync(new[] { id });
-     if (tracks.Count > 0) { await Playback.PlayAsync(tracks); Shell.Current.Navigate(typeof(Pages.PlayerPage)); }
+     var track = System.Linq.Enumerable.FirstOrDefault(tracks, item => item.Id == id);
+     if (track == null) { Shell.Current.Notify("歌曲不存在或已下架。"); return; }
+     var dialog = new ContentDialog {
+      Title = track.Name, Content = track.ArtistText + "\n" + track.Album?.Name,
+      PrimaryButtonText = "播放", SecondaryButtonText = "关闭"
+     };
+     if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+     await Playback.PlaySharedAsync(track);
+     Shell.Current.Navigate(typeof(Pages.PlayerPage));
     } else if (uri.Host == "album") Shell.Current.Navigate(typeof(Pages.AlbumPage), id);
     else if (uri.Host == "playlist") Shell.Current.Navigate(typeof(Pages.PlaylistPage), id);
-   } catch (Exception error) { Shell.Current?.Notify("无法打开分享内容。"); await LogAsync(error); }
+   } catch (Exception error) { Shell.Current?.Notify("无法打开分享内容，请检查网络、登录状态和播放权限。"); await LogAsync(error); }
   }
   private static DataTransferManager _shareManager;
   private static MegaShareResult _pendingShare;
@@ -80,6 +94,11 @@ namespace Petrichor.App
   private static void OnShareRequested(DataTransferManager sender, DataRequestedEventArgs args) {
    if (_pendingShare == null) return;
    args.Request.Data.Properties.Title = _pendingShare.Title;
+   var envelope = new Newtonsoft.Json.Linq.JObject {
+    ["schema_version"] = "2.0", ["share_ref"] = _pendingShare.ShareRef,
+    ["source_app_id"] = MegaOptions.AppId, ["fallback_title"] = _pendingShare.Title
+   };
+   args.Request.Data.SetData("MegaApp.ShareEnvelope", envelope.ToString(Newtonsoft.Json.Formatting.None));
    args.Request.Data.SetText("雨声 · " + _pendingShare.Title + "\n" + _pendingShare.DeepLink);
   }
   private void OnSuspending(object sender, SuspendingEventArgs e) { /* Playback remains alive; history writes are already awaited. */ }

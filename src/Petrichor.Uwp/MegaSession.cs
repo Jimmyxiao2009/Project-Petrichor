@@ -30,36 +30,33 @@ namespace Petrichor.Uwp
 
         public MegaIntegrationOptions Options { get; }
 
-        public bool IsSignedIn => _token != null;
+        private string Authority => Options.ApiBaseUrl?.TrimEnd('/') + "|" + Options.AppId;
+
+        public bool IsSignedIn => _token != null && _token.Authority == Authority;
 
         public async Task<bool> RestoreAsync()
         {
+            if (!Options.Enabled || string.IsNullOrWhiteSpace(Options.ApiBaseUrl)) return false;
+            EnsureConfigured();
             _token = ReadVault<TokenRecord>(TokenResource);
-            if (_token == null)
+            if (!IsSignedIn) { _token = null; return false; }
+            try
             {
+                await GetAccessTokenAsync().ConfigureAwait(false);
+                return true;
+            }
+            catch (MegaApiException ex) when (ex.StatusCode == 400 || ex.StatusCode == 401)
+            {
+                _token = null;
+                RemoveVault(TokenResource);
                 return false;
             }
-
-            if (_token.ExpiresAtUtc <= DateTimeOffset.UtcNow.AddSeconds(30))
-            {
-                try
-                {
-                    _token = await RefreshAsync(_token, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (MegaApiException)
-                {
-                    _token = null;
-                    RemoveVault(TokenResource);
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         public async Task SignInAsync()
         {
             EnsureConfigured();
+            var authority = Authority;
             var verifier = Base64Url(RandomBytes(32));
             var state = Base64Url(RandomBytes(32));
             var challenge = Base64Url(SHA256.Create().ComputeHash(Encoding.ASCII.GetBytes(verifier)));
@@ -95,6 +92,8 @@ namespace Petrichor.Uwp
             }
 
             var callback = new Uri(result.ResponseData);
+            if (authority != Authority || callback.AbsoluteUri.Split('?')[0] != Options.RedirectUri || callback.Fragment.Length != 0)
+                throw new MegaApiException(400, "INVALID_REDIRECT", "Unexpected Mega callback.");
             var query = ParseQuery(callback.Query);
             if (!query.TryGetValue("state", out var returnedState) || returnedState != state)
             {
@@ -106,19 +105,23 @@ namespace Petrichor.Uwp
                 throw new MegaApiException(400, "OAUTH_CODE_MISSING", "Mega sign-in did not return an authorization code.");
             }
 
-            _token = await ExchangeCodeAsync(code, verifier, CancellationToken.None).ConfigureAwait(false);
+            var issued = await ExchangeCodeAsync(code, verifier, CancellationToken.None).ConfigureAwait(false);
+            issued.Authority = authority;
+            _token = issued;
             WriteVault(TokenResource, _token);
         }
 
         public async Task SignOutAsync()
         {
-            var token = _token ?? ReadVault<TokenRecord>(TokenResource);
+            await _refreshGate.WaitAsync().ConfigureAwait(false);
+            var token = IsSignedIn ? _token : null;
             try
             {
                 if (token != null && !string.IsNullOrWhiteSpace(token.AccessToken))
                 {
-                    await PostFormAsync("/api/v2/oauth/revoke", new Dictionary<string, string>
+                    await PostOAuthAsync("/api/v2/oauth/revoke", new Dictionary<string, string>
                     {
+                        ["client_id"] = Options.AppId,
                         ["token"] = token.AccessToken,
                         ["token_type_hint"] = "access_token"
                     }, CancellationToken.None).ConfigureAwait(false);
@@ -127,6 +130,7 @@ namespace Petrichor.Uwp
             finally
             {
                 _token = null;
+                _refreshGate.Release();
                 RemoveVault(TokenResource);
             }
         }
@@ -139,7 +143,7 @@ namespace Petrichor.Uwp
                 _token = ReadVault<TokenRecord>(TokenResource);
             }
 
-            if (_token == null)
+            if (!IsSignedIn)
             {
                 throw new MegaApiException(401, "NOT_AUTHENTICATED", "Sign in to Mega first.");
             }
@@ -152,6 +156,7 @@ namespace Petrichor.Uwp
             await _refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                if (!IsSignedIn) throw new MegaApiException(401, "NOT_AUTHENTICATED", "Sign in again.");
                 if (forceRefresh || _token.ExpiresAtUtc <= DateTimeOffset.UtcNow.AddSeconds(30))
                 {
                     _token = await RefreshAsync(_token, cancellationToken).ConfigureAwait(false);
@@ -168,7 +173,7 @@ namespace Petrichor.Uwp
 
         private async Task<TokenRecord> ExchangeCodeAsync(string code, string verifier, CancellationToken cancellationToken)
         {
-            var response = await PostFormAsync("/api/v2/oauth/token", new Dictionary<string, string>
+            var response = await PostOAuthAsync("/api/v2/oauth/token", new Dictionary<string, string>
             {
                 ["grant_type"] = "authorization_code",
                 ["code"] = code,
@@ -186,13 +191,14 @@ namespace Petrichor.Uwp
                 throw new MegaApiException(401, "NO_REFRESH_TOKEN", "Mega sign-in expired.");
             }
 
-            var response = await PostFormAsync("/api/v2/oauth/token", new Dictionary<string, string>
+            var response = await PostOAuthAsync("/api/v2/oauth/token", new Dictionary<string, string>
             {
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = token.RefreshToken,
                 ["client_id"] = Options.AppId
             }, cancellationToken).ConfigureAwait(false);
             var refreshed = ParseToken(response);
+            refreshed.Authority = token.Authority;
             if (string.IsNullOrWhiteSpace(refreshed.RefreshToken))
             {
                 refreshed.RefreshToken = token.RefreshToken;
@@ -222,36 +228,30 @@ namespace Petrichor.Uwp
         public async Task<string> SendRawAsync(string method, string path, string json, CancellationToken cancellationToken)
         {
             EnsureConfigured();
-            var token = await GetAccessTokenAsync(false, cancellationToken).ConfigureAwait(false);
-            using (var request = new HttpRequestMessage(new HttpMethod(method), Options.ApiBaseUrl.TrimEnd('/') + path))
+            var authority = Authority;
+            var endpoint = Options.ApiBaseUrl.TrimEnd('/') + path;
+            for (var attempt = 0; ; attempt++)
             {
-                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-                if (json != null)
+                var token = await GetAccessTokenAsync(attempt != 0, cancellationToken).ConfigureAwait(false);
+                if (Authority != authority || !IsSignedIn)
+                    throw new MegaApiException(401, "ACCOUNT_CHANGED", "Mega configuration changed.");
+                using (var request = new HttpRequestMessage(new HttpMethod(method), endpoint))
                 {
-                    request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-                }
-
-                using (var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false))
-                {
-                    if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                    request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                    if (json != null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                    using (var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false))
                     {
-                        token = await GetAccessTokenAsync(true, cancellationToken).ConfigureAwait(false);
-                        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-                        using (var retry = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false))
-                        {
-                            return await ReadResponseAsync(retry).ConfigureAwait(false);
-                        }
+                        if (attempt == 0 && response.StatusCode == System.Net.HttpStatusCode.Unauthorized) continue;
+                        return await ReadResponseAsync(response).ConfigureAwait(false);
                     }
-
-                    return await ReadResponseAsync(response).ConfigureAwait(false);
                 }
             }
         }
 
-        private async Task<string> PostFormAsync(string path, Dictionary<string, string> form, CancellationToken cancellationToken)
+        private async Task<string> PostOAuthAsync(string path, Dictionary<string, string> form, CancellationToken cancellationToken)
         {
             EnsureConfigured();
-            using (var content = new FormUrlEncodedContent(form))
+            using (var content = new StringContent(JsonConvert.SerializeObject(form), Encoding.UTF8, "application/json"))
             using (var response = await _http.PostAsync(Options.ApiBaseUrl.TrimEnd('/') + path, content, cancellationToken).ConfigureAwait(false))
             {
                 return await ReadResponseAsync(response).ConfigureAwait(false);
@@ -285,7 +285,8 @@ namespace Petrichor.Uwp
         {
             if (string.IsNullOrWhiteSpace(Options.ApiBaseUrl) ||
                 !Uri.TryCreate(Options.ApiBaseUrl, UriKind.Absolute, out var uri) ||
-                (uri.Scheme != "https" && !(Options.AllowInsecureTransport && uri.Scheme == "http")))
+                uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0 || uri.AbsolutePath != "/" ||
+                (uri.Scheme != "https" && !(Options.AllowInsecureTransport && uri.IsLoopback && uri.Scheme == "http")))
             {
                 throw new MegaApiException(400, "MEGA_CONFIG_INVALID", "Configure an explicit Mega API base URL.");
             }
@@ -357,6 +358,7 @@ namespace Petrichor.Uwp
 
         private sealed class TokenRecord
         {
+            public string Authority { get; set; }
             public string AccessToken { get; set; }
             public string RefreshToken { get; set; }
             public DateTimeOffset ExpiresAtUtc { get; set; }

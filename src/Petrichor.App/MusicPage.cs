@@ -8,6 +8,9 @@ using Petrichor.Core;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Navigation;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
 namespace Petrichor.App {
  public sealed class MusicItem : INotifyPropertyChanged { private double tileWidth=148; public double TileWidth {get=>tileWidth;set {tileWidth=value;PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(nameof(TileWidth)));}} public event PropertyChangedEventHandler PropertyChanged;
   private bool cached;private static readonly List<WeakReference<MusicItem>> cacheItems=new List<WeakReference<MusicItem>>();
@@ -25,7 +28,7 @@ namespace Petrichor.App {
    SetCachedImageAsync(image,url);return image;
   }
   private static async void SetCachedImageAsync(BitmapImage image,string url){try {var uri=await App.Offline.GetCoverAsync(url);if(uri!=null)image.UriSource=uri;}catch(Exception e){await App.LogAsync(e);}}
-  public static MusicItem From(Track t) {var item=new MusicItem {Value=t,Title=t.Name,Subtitle=t.ArtistText+" · "+t.Album.Name,CoverUrl=t.Album.CoverUrl};cacheItems.Add(new WeakReference<MusicItem>(item));item.CheckCachedAsync();return item;}
+  public static MusicItem From(Track t) {var item=new MusicItem {Value=t,Title=t.Name,Subtitle=t.ArtistText+" · "+t.Album?.Name,CoverUrl=t.Album?.CoverUrl};cacheItems.Add(new WeakReference<MusicItem>(item));item.CheckCachedAsync();return item;}
   public static MusicItem From(Playlist p) => new MusicItem { Value=p,Title=p.Name,Subtitle=p.TrackCount+" 首 · "+(p.Creator?.Nickname ?? "精选歌单"),CoverUrl=p.CoverUrl };
   public static MusicItem From(Album a) => new MusicItem { Value=a,Title=a.Name,Subtitle="专辑",CoverUrl=a.CoverUrl };
   public static MusicItem From(Artist a) => new MusicItem { Value=a,Title=a.Name,Subtitle="歌手",CoverUrl=null };
@@ -50,6 +53,32 @@ namespace Petrichor.App {
    if(tracks.Count==0) { Shell.Current.Notify("还没有可播放的歌曲。");return; }
    int index=selected==null ? 0 : tracks.ToList().FindIndex(t=>t.Id==selected.Id);
    await App.Playback.PlayAsync(tracks,Math.Max(0,index),Token); if(IsCurrent) Shell.Current.Navigate(typeof(Pages.PlayerPage));
+  }
+  protected async Task ShareSongAsync(Track track) {
+   if(!App.MegaPlayback.Enabled) { Shell.Current.Notify("请先在设置中启用 Mega 并登录。"); return; }
+   var result=await App.MegaPlayback.ShareTrackAsync(track);
+   if(IsCurrent) App.ShareMegaResultAsync(result);
+  }
+  private bool ShowSongMenu(object source, FrameworkElement list, Windows.Foundation.Point point) {
+   for(var element=source as DependencyObject;element!=null && element!=list;element=VisualTreeHelper.GetParent(element)) {
+    var item=(element as FrameworkElement)?.DataContext as MusicItem;
+    var track=item?.Value as Track;
+    if(track==null) continue;
+    var menu=new MenuFlyout();
+    var share=new MenuFlyoutItem {Text="分享到 Mega"};
+    share.Click+=async (s,e)=>await ExecuteAsync(()=>ShareSongAsync(track));
+    menu.Items.Add(share);
+    menu.ShowAt(list,point);
+    return true;
+   }
+   return false;
+  }
+  public void TrackHolding(object sender,HoldingRoutedEventArgs e) {
+   if(e.HoldingState==Windows.UI.Input.HoldingState.Started)
+    e.Handled=ShowSongMenu(e.OriginalSource,(FrameworkElement)sender,e.GetPosition((FrameworkElement)sender));
+  }
+  public void TrackRightTapped(object sender,RightTappedRoutedEventArgs e) {
+   e.Handled=ShowSongMenu(e.OriginalSource,(FrameworkElement)sender,e.GetPosition((FrameworkElement)sender));
   }
   public virtual bool HandleBack() => false;
   public void BackClick(object sender,Windows.UI.Xaml.RoutedEventArgs e) => Shell.Current.GoBack();

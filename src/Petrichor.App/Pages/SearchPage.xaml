@@ -29,7 +29,7 @@
       </ComboBox>
       <TextBlock x:Name="Status" Text="输入关键词，寻找下一首喜欢的音乐。" TextWrapping="Wrap" Foreground="{StaticResource SecondaryText}" />
     </StackPanel>
-    <ListView Grid.Row="3" x:Name="Results" ItemTemplate="{StaticResource MusicRowTemplate}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="ResultClick" />
+    <ListView Grid.Row="3" x:Name="Results" ItemTemplate="{StaticResource MusicRowTemplate}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="ResultClick" Holding="TrackHolding" RightTapped="TrackRightTapped" />
     <Button Grid.Row="4" x:Name="More" Click="MoreClick" Visibility="Collapsed" Style="{StaticResource MetroButton}">
       <base:IconLabel Glyph="" Text="加载更多" />
     </Button>

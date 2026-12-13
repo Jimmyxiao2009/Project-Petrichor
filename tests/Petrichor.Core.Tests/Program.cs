@@ -106,6 +106,12 @@ queue.Replace(new[]{new Track{Id=1},new Track{Id=4}});queue.InsertNext(new[]{new
         Check((string)trackCard["content_ref"]["content_type_id"] == "petrichor.track" && (string)trackCard["content_ref"]["provider_content_id"] == "123", "Mega track card uses stable content identity");
         Check(trackCard["payload"]["prompt"] == null && trackCard["payload"]["access_token"] == null && (string)trackCard["actions"][0]["uri"] == "petrichor://track/123", "Mega track card excludes private fields and carries a deep link");
         Check(mega.CreateTrackDeepLink("123") == "petrichor://track/123" && mega.CreateContentDeepLink("album", "9") == "petrichor://album/9", "Mega deep links cover track and album");
+        Check(MegaPetrichorAdapter.TryParseContentLink(new Uri("petrichor://track/123"), out var opened) && opened == 123, "Open canonical track link");
+        foreach (var bad in new[] { "petrichor://track/0", "petrichor://track/1/2", "petrichor://track/123?play=true", "petrichor://other/2", "https://track/2", "petrichor://track/../123" })
+            Check(!MegaPetrichorAdapter.TryParseContentLink(new Uri(bad), out _), "Reject " + bad);
+        Check(MegaPetrichorAdapter.PublicArtwork("https://p1.music.126.net/a.jpg?token=secret") == null &&
+              MegaPetrichorAdapter.PublicArtwork("https://private.example/a.jpg") == null &&
+              MegaPetrichorAdapter.PublicArtwork("http://p1.music.126.net/a.jpg") == "https://p1.music.126.net/a.jpg", "Public cover URLs only");
         var albumCard = JObject.FromObject(mega.CreateAlbumRegistration(9, "Album", "Artist", "https://example.com/cover.jpg"));
         var playlistCard = JObject.FromObject(mega.CreatePlaylistRegistration(5, "Playlist", "Creator", 2, "https://example.com/cover.jpg"));
         Check((string)albumCard["content_ref"]["content_type_id"] == "petrichor.album" && (string)playlistCard["content_ref"]["content_type_id"] == "petrichor.playlist", "Mega album and playlist cards use distinct content types");

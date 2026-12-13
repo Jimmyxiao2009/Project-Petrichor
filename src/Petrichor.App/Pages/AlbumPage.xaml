@@ -35,7 +35,7 @@
       </StackPanel>
     </StackPanel>
     <Grid Grid.Row="3">
-      <ListView x:Name="Tracks" ItemTemplate="{StaticResource MusicRowTemplate}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="TrackClick" />
+      <ListView x:Name="Tracks" ItemTemplate="{StaticResource MusicRowTemplate}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="TrackClick" Holding="TrackHolding" RightTapped="TrackRightTapped" />
     </Grid>
   </Grid>
 </base:MusicPage>

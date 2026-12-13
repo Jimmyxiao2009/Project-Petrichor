@@ -6,6 +6,7 @@
   <ProjectGuid>{9C45954E-6F88-4986-96F6-F245437DB487}</ProjectGuid><OutputType>Library</OutputType>
   <RootNamespace>Petrichor.Uwp</RootNamespace><AssemblyName>Petrichor.Uwp</AssemblyName><DefaultLanguage>zh-CN</DefaultLanguage>
   <ProjectTypeGuids>{BC8A1FFA-BEE3-4634-8014-F334798102B3};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids><TargetFrameworkIdentifier>.NETCore</TargetFrameworkIdentifier><TargetFrameworkVersion>v5.0</TargetFrameworkVersion><TargetFrameworkMoniker>.NETCore,Version=v5.0</TargetFrameworkMoniker><TargetPlatformIdentifier>UAP</TargetPlatformIdentifier><TargetPlatformVersion>10.0.15063.0</TargetPlatformVersion><TargetPlatformMinVersion>10.0.14393.0</TargetPlatformMinVersion>
+  <RuntimeIdentifiers>win10;win10-arm;win10-arm-aot;win10-x86;win10-x86-aot;win10-x64;win10-x64-aot</RuntimeIdentifiers>
   <MinimumVisualStudioVersion>15.0</MinimumVisualStudioVersion><LangVersion>7.3</LangVersion>
  </PropertyGroup>
  <PropertyGroup Condition="'$(Configuration)' == 'Debug'"><DebugSymbols>true</DebugSymbols><DebugType>full</DebugType><Optimize>false</Optimize><OutputPath>bin\Debug\</OutputPath><DefineConstants>DEBUG;TRACE;NETFX_CORE;WINDOWS_UWP</DefineConstants></PropertyGroup>

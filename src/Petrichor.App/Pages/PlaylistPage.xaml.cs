@@ -25,6 +25,7 @@ private async void MegaShareClick(object s,RoutedEventArgs e){if(playlist!=null)
    var menu=new MenuFlyout();
    Action<string,Func<Task>> add=(text,action)=>{var button=new MenuFlyoutItem {Text=text};button.Click+=async(s,e)=>await ExecuteAsync(action);menu.Items.Add(button);};
    add("播放",()=>PlayTracksAsync(chosen));add("下一首播放",()=>{App.Playback.Queue.InsertNext(chosen);Shell.Current.Notify("已加入下一首。");return Task.FromResult(0);});add("加入播放队列",()=>{App.Playback.Queue.Append(chosen);Shell.Current.Notify("已加入播放队列。");return Task.FromResult(0);});add("缓存歌曲",()=>CacheAsync(chosen));add("收藏到歌单",()=>PlaylistChooser.AddAsync(chosen,Token));
+   if(chosen.Count==1)add("分享到 Mega",()=>ShareSongAsync(chosen[0]));
    var select=new MenuFlyoutItem {Text="多选"};select.Click+=(s,e)=>{SetSelectionMode(true);Tracks.SelectedItems.Add(item);};menu.Items.Add(select);menu.ShowAt(Tracks,point);
   }
   private void SongHolding(object s,HoldingRoutedEventArgs e){if(e.HoldingState==Windows.UI.Input.HoldingState.Started){ShowMenu(ItemAt(e.OriginalSource),e.GetPosition(Tracks));e.Handled=true;}}

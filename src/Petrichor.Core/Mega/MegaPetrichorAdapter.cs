@@ -4,6 +4,7 @@ namespace Petrichor.Core.Mega
 {
     public sealed class MegaIntegrationOptions
     {
+        public bool ShareActivity { get; set; }
         public bool Enabled { get; set; }
         public string ApiBaseUrl { get; set; } = string.Empty;
         public string AccessToken { get; set; } = string.Empty;
@@ -47,11 +48,11 @@ namespace Petrichor.Core.Mega
                     artist,
                     album,
                     duration_ms = durationMs,
-                    artwork_url = artworkUrl
+                    artwork_url = PublicArtwork(artworkUrl)
                 },
                 fallback_title = title,
                 fallback_url = (string)null,
-                actions = new[] { new { action_id = "open_track", label = "Open in Petrichor", uri = "petrichor://track/" + Uri.EscapeDataString(trackId), requires_installed_app = true } },
+                actions = new[] { new { action_id = "open_track", label = "在雨声中打开", uri = "petrichor://track/" + Uri.EscapeDataString(trackId), requires_installed_app = true } },
                 audience = "self"
             };
         }
@@ -64,10 +65,10 @@ namespace Petrichor.Core.Mega
             {
                 content_ref = new { app_id = _options.AppId, content_type_id = "petrichor.album", provider_content_id = id },
                 card_type_id = "petrichor.album",
-                payload = new { album_id = id, title, artist, artwork_url = artworkUrl },
+                payload = new { album_id = id, title, artist, artwork_url = PublicArtwork(artworkUrl) },
                 fallback_title = title,
                 fallback_url = (string)null,
-                actions = new[] { new { action_id = "open_album", label = "Open in Petrichor", uri = CreateContentDeepLink("album", id), requires_installed_app = true } },
+                actions = new[] { new { action_id = "open_album", label = "在雨声中打开", uri = CreateContentDeepLink("album", id), requires_installed_app = true } },
                 audience = "self"
             };
         }
@@ -80,10 +81,10 @@ namespace Petrichor.Core.Mega
             {
                 content_ref = new { app_id = _options.AppId, content_type_id = "petrichor.playlist", provider_content_id = id },
                 card_type_id = "petrichor.playlist",
-                payload = new { playlist_id = id, title, creator, track_count = trackCount, artwork_url = artworkUrl },
+                payload = new { playlist_id = id, title, creator, track_count = trackCount, artwork_url = PublicArtwork(artworkUrl) },
                 fallback_title = title,
                 fallback_url = (string)null,
-                actions = new[] { new { action_id = "open_playlist", label = "Open in Petrichor", uri = CreateContentDeepLink("playlist", id), requires_installed_app = true } },
+                actions = new[] { new { action_id = "open_playlist", label = "在雨声中打开", uri = CreateContentDeepLink("playlist", id), requires_installed_app = true } },
                 audience = "self"
             };
         }
@@ -100,6 +101,26 @@ namespace Petrichor.Core.Mega
                 payload = new { title, state },
                 device_id = (string)null
             };
+        }
+
+        public static bool TryParseContentLink(Uri uri, out long id)
+        {
+            id = 0;
+            if (uri == null || !uri.IsAbsoluteUri || uri.Scheme != "petrichor" ||
+                (uri.Host != "track" && uri.Host != "album" && uri.Host != "playlist")) return false;
+            var path = uri.AbsolutePath;
+            return path.Length > 1 && long.TryParse(path.Substring(1), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out id) && id > 0 &&
+                uri.OriginalString == "petrichor://" + uri.Host + "/" + id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        public static string PublicArtwork(string input)
+        {
+            if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != "https" && uri.Scheme != "http") || !uri.IsDefaultPort ||
+                !uri.Host.EndsWith(".music.126.net", StringComparison.OrdinalIgnoreCase) ||
+                uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0) return null;
+            return "https://" + uri.Host + uri.AbsolutePath;
         }
 
         public string CreateTrackDeepLink(string trackId) => CreateContentDeepLink("track", trackId);

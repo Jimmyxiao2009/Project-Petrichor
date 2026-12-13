@@ -1,154 +1,22 @@
-# Petrichor Mega Integration
+# Petrichor 与 Mega R10
 
-Status: **implemented and build-verified; live OAuth/device acceptance not yet executed**.
+## 接入
 
-Petrichor uses the public Mega protocol directly from its UWP host. It does not reference server source, does not upload NetEase credentials, signed media URLs, private sources, full text or AI data, and does not change the minimum Windows 10 Mobile version.
+服务端部署并应用迁移后，用有权管理应用的账号，在 MegaApp-Ecosystem 的 `reboot/platform-v2` 分支执行 `scripts/first-party/Register-Petrichor.ps1 -BaseUrl $origin`。通过当前进程的 `MEGAAPP_DEVELOPER_TOKEN` 提供会话。此脚本使用同目录的 `petrichor.json` 注册版本 1.0.0 和声明式模板。记录目标实例返回的 AppId，不要使用临时测试库的 ID。
 
-## Configuration
+1. 在 Social 与 Petrichor 中设置同一 HTTPS 服务根地址。在 Petrichor 设置中填写 AppId，启用 Mega 并登录。回调为 `petrichor://auth/callback`，授权范围为 `profile.read activity.write content.share offline_access`。
+2. 两个应用使用同一分享者账号。接收者使用另一个账号。若选择好友可见，先互加好友。音乐服务登录和 Mega 登录各自独立。
+3. 在 Social 的隐私页开启活动共享，按需开启历史记录。在 Petrichor 授权下配置 `petrichor.playback.started` 的实时、历史和可见范围，在 Petrichor 设置中开启播放活动。单独分享歌曲无需开启播放活动。
+4. 登录凭据由 PasswordVault 保存并核对服务来源。旧凭据缺少来源标识时需重新登录。切换实例前先退出。不要将音乐账号凭据、音频链接或 Mega 令牌写入卡片。
 
-The Settings page stores only non-secret configuration in `LocalSettings`:
+## 用户路径
 
-- `megaEnabled`
-- `megaApiBase` — explicit HTTPS API base; HTTP is allowed only with the local-development toggle
-- `megaAppId`
-- `megaAllowHttp`
+- 从播放器分享当前歌曲，或长按、右击搜索结果、专辑、歌手和歌单中的一首歌。系统分享面板携带 `MegaApp.ShareEnvelope`，普通分享目标可读取文本。Social 预览私有草稿，提交后绑定社区或一个会话。
+- `petrichor://track/{id}` 只接受规范正整数。冷启动时等待音乐会话恢复，读取歌曲并由用户决定是否播放。请求流成功后再加入队列。专辑和歌单也有各自的注册类型。
+- 实际播放状态触发同步。在首次写入播放元数据前读取账号开关。按设备和歌曲串行处理开始、暂停、恢复、切歌和结束。播放期间每 30 秒续期，暂停后停发。历史事件使用稳定的 client_event_id。断线时本地播放不依赖 Mega，服务端通过 TTL 清理失联状态。
 
-OAuth access/refresh tokens and pending PKCE values are stored in `PasswordVault`. The exact redirect URI is:
+## 验证边界
 
-```text
-petrichor://auth/callback
-```
-
-Required OAuth scopes:
-
-```text
-profile.read activity.write content.share offline_access
-```
-
-## Required app definitions
-
-Register these definitions on the Mega app version before enabling integration:
-
-```json
-{
-  "activity_types": ["petrichor.playback.started"],
-  "content_types": [
-    {
-      "content_type_id": "petrichor.track",
-      "display_name": "Petrichor Track",
-      "payload_schema": {
-        "type": "object",
-        "properties": {
-          "track_id": { "type": "string" },
-          "title": { "type": "string" },
-          "artist": { "type": "string" },
-          "album": { "type": "string" },
-          "duration_ms": { "type": "integer" },
-          "artwork_url": { "type": "string", "format": "https-url" }
-        },
-        "required": ["track_id", "title", "artist", "album", "duration_ms"],
-        "additionalProperties": false
-      }
-    },
-    {
-      "content_type_id": "petrichor.album",
-      "display_name": "Petrichor Album",
-      "payload_schema": {
-        "type": "object",
-        "properties": {
-          "album_id": { "type": "string" },
-          "title": { "type": "string" },
-          "artist": { "type": "string" },
-          "artwork_url": { "type": "string", "format": "https-url" }
-        },
-        "required": ["album_id", "title"],
-        "additionalProperties": false
-      }
-    },
-    {
-      "content_type_id": "petrichor.playlist",
-      "display_name": "Petrichor Playlist",
-      "payload_schema": {
-        "type": "object",
-        "properties": {
-          "playlist_id": { "type": "string" },
-          "title": { "type": "string" },
-          "creator": { "type": "string" },
-          "track_count": { "type": "integer" },
-          "artwork_url": { "type": "string", "format": "https-url" }
-        },
-        "required": ["playlist_id", "title"],
-        "additionalProperties": false
-      }
-    }
-  ],
-  "card_types": [
-    {
-      "card_type_id": "petrichor.track",
-      "display_name": "Track",
-      "content_type_id": "petrichor.track",
-      "schema": {},
-      "template": {
-        "template_id": "petrichor.track.default",
-        "version": "1.0.0",
-        "nodes": [
-          { "type": "text", "field": "title", "style": "title" },
-          { "type": "text", "field": "artist", "style": "subtitle" },
-          { "type": "text", "field": "album", "style": "caption" }
-        ]
-      }
-    },
-    {
-      "card_type_id": "petrichor.album",
-      "display_name": "Album",
-      "content_type_id": "petrichor.album",
-      "schema": {},
-      "template": {
-        "template_id": "petrichor.album.default",
-        "version": "1.0.0",
-        "nodes": [
-          { "type": "text", "field": "title", "style": "title" },
-          { "type": "text", "field": "artist", "style": "subtitle" }
-        ]
-      }
-    },
-    {
-      "card_type_id": "petrichor.playlist",
-      "display_name": "Playlist",
-      "content_type_id": "petrichor.playlist",
-      "schema": {},
-      "template": {
-        "template_id": "petrichor.playlist.default",
-        "version": "1.0.0",
-        "nodes": [
-          { "type": "text", "field": "title", "style": "title" },
-          { "type": "text", "field": "creator", "style": "subtitle" }
-        ]
-      }
-    }
-  ]
-}
-```
-
-## Lifecycle mapping
-
-- `PlaybackService.PlayAsync` / track change → register track content and start `petrichor.playback.started`.
-- Pause → update live activity state to `paused`.
-- Resume → update state to `playing`.
-- Next/previous/end/dispose → end the previous live activity before starting another.
-- A 30-second heartbeat runs only while playing.
-- System media controls and background playback use the same `PlaybackService`, so they follow the same mapping.
-- Failures are logged locally and never interrupt local playback.
-
-## Share and deep link
-
-- Track, album and playlist pages can create a Mega content record and structured share.
-- The system share sheet receives the title and a stable `petrichor://track/{id}`, `petrichor://album/{id}` or `petrichor://playlist/{id}` deep link.
-- `App.OnActivated` resolves those links back into the real player, album or playlist page.
-
-## Verification
-
-- `dotnet run --project tests/Petrichor.Core.Tests`: **40/40 checks PASS**, including Mega payload privacy and deep-link checks.
-- Debug x86 app build with `AppxPackage=false`: **PASS**.
-- Release ARM app build with .NET Native toolchain and `AppxPackage=false`: **PASS**.
-- Live Mega OAuth, real server activity/share calls and physical Windows 10 Mobile background playback remain **NOT VERIFIED** until an approved test account and device are available.
+- `dotnet run --project tests/Petrichor.Core.Tests` 覆盖载荷和 URI 校验。ARM32 Release 0.3.3.2 使用 .NET Native，最低版本保留 10.0.15063.0。
+- 真实 PostgreSQL、OAuth 及跨账号读写测试位于 MegaApp-Ecosystem 的 `tests/Server.IntegrationTests/Content/ShareClosureTests.cs`。完整进度见同仓库 `docs/acceptance-r10.md`。
+- 仍需在真实 Windows Phone 上验证升级、浏览器授权、系统分享和协议唤起、音乐版权失败、后台音频、系统媒体键、休眠、断网与恢复。服务端测试不能替代这些操作。

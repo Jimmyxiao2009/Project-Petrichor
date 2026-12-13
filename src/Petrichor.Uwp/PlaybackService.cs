@@ -26,6 +26,7 @@ namespace Petrichor.Uwp
         public StreamInfo CurrentStream { get; private set; }
         public Func<Track,Task<Windows.Storage.StorageFile>> LocalFileResolver { get; set; }
         public event EventHandler TrackChanged;
+        public event EventHandler PlaybackStopped;
         public event EventHandler<PlaybackErrorEventArgs> Error;
         public PlaybackService(NeteaseClient api, LibraryStore history = null) {
             this.api = api ?? throw new ArgumentNullException(nameof(api)); this.history = history;
@@ -46,6 +47,26 @@ namespace Petrichor.Uwp
                 finally { gate.Release(); }
             }
         }
+        public async Task PlaySharedAsync(Track track)
+        {
+            ThrowIfDisposed();
+            var expected = revision;
+            var file = LocalFileResolver == null ? null : await LocalFileResolver(track);
+            var stream = file == null ? await api.GetStreamAsync(track.Id, Quality, lifetime.Token) : null;
+            await gate.WaitAsync(lifetime.Token);
+            try
+            {
+                if (expected != revision || disposed) return;
+                var source = file == null ? MediaSource.CreateFromUri(stream.Url) : MediaSource.CreateFromStorageFile(file);
+                var next = Queue.Index + 1;
+                var tracks = new List<Track>(Queue.Tracks);
+                tracks.Insert(next, track);
+                Queue.Replace(tracks, next);
+                await ActivateAsync(track, source, stream);
+            }
+            finally { gate.Release(); }
+        }
+
         private async Task LoadCurrentAsync(int expected, CancellationToken ct) {
             var track = Queue.Current; if (track == null) return;
             StreamInfo stream=null; MediaSource source=null;
@@ -57,6 +78,11 @@ namespace Petrichor.Uwp
             }
             catch { if (expected == revision && !disposed) { ClearSource(); TrackChanged?.Invoke(this, EventArgs.Empty); } throw; }
             if (expected != revision || disposed) return;
+            await ActivateAsync(track, source, stream);
+        }
+
+        private async Task ActivateAsync(Track track, MediaSource source, StreamInfo stream)
+        {
             // Fetch a new URL for every load; signed playback URLs are never persisted.
             var item = new MediaPlaybackItem(source);
             var properties = item.GetDisplayProperties(); properties.Type = MediaPlaybackType.Music;
@@ -71,7 +97,10 @@ namespace Petrichor.Uwp
             try {
                 if (expected != revision) return;
                 bool moved = forward ? Queue.MoveNext(!automatic) : Queue.MovePrevious();
-                if (!moved) { if (automatic) Player.Pause(); return; }
+                if (!moved) {
+                    if (automatic) { Player.Pause(); PlaybackStopped?.Invoke(this, EventArgs.Empty); }
+                    return;
+                }
                 Player.Pause(); await LoadCurrentAsync(expected, lifetime.Token);
             } finally { gate.Release(); }
         }
@@ -95,7 +124,7 @@ namespace Petrichor.Uwp
         private async void OnEnded(MediaPlayer sender, object args) { await HandleMoveAsync(true, true); }
         private async Task HandleMoveAsync(bool forward, bool automatic) { try { await MoveAsync(forward, automatic); } catch (OperationCanceledException) { } catch (Exception e) { Error?.Invoke(this, new PlaybackErrorEventArgs(e)); } }
         private void OnFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args) { if (!disposed) Error?.Invoke(this, new PlaybackErrorEventArgs(new MusicApiException(503, "音频播放失败：" + args.ErrorMessage))); }
-        private void ClearSource() { Player.Source = null; currentItem?.Source.Dispose(); currentItem = null; CurrentStream = null; }
+        private void ClearSource() { PlaybackStopped?.Invoke(this, EventArgs.Empty); Player.Source = null; currentItem?.Source.Dispose(); currentItem = null; CurrentStream = null; }
         private void ThrowIfDisposed() { if (disposed) throw new ObjectDisposedException(nameof(PlaybackService)); }
         public void Dispose() {
             if (disposed) return; disposed = true; Interlocked.Increment(ref revision); lifetime.Cancel(); sleepTimer?.Cancel(); sleepTimer?.Dispose();
