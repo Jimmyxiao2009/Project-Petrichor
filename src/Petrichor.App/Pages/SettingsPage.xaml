@@ -18,12 +18,7 @@
       </ComboBox>
       <ToggleSwitch x:Name="Shuffle" Header="随机播放" Toggled="ShuffleChanged" Margin="0,14,0,0" />
       <TextBlock Text="睡眠定时" Style="{StaticResource SectionTitle}" />
-      <ComboBox x:Name="Sleep" HorizontalAlignment="Stretch" SelectionChanged="SleepChanged">
-        <ComboBoxItem Content="关闭" />
-        <ComboBoxItem Content="15 分钟后暂停" />
-        <ComboBoxItem Content="30 分钟后暂停" />
-        <ComboBoxItem Content="60 分钟后暂停" />
-      </ComboBox>
+      <Button x:Name="Sleep" Content="设置定时" HorizontalAlignment="Stretch" Click="SleepClick" MinHeight="44"/>
       <TextBlock Text="下载位置" Style="{StaticResource SectionTitle}" />
       <TextBlock x:Name="DownloadPath" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource SecondaryText}" />
       <StackPanel Orientation="Horizontal">

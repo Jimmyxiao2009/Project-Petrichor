@@ -94,7 +94,7 @@ namespace Petrichor.App {
   private async void OnTrackChanged(object sender,EventArgs e) => await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,UpdatePlayback);
   private async void OnPlaybackStateChanged(MediaPlaybackSession sender,object args) => await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,UpdatePlayback);
   private async void OnPlaybackError(object sender,Petrichor.Uwp.PlaybackErrorEventArgs e) => await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,()=>Notify("这首歌暂时无法播放，请重试或换一首。"));
-  private void UpdatePlayback() { var t=App.Playback.Queue.Current; if(t!=null) { MiniTitle.Text=t.Name;MiniArtist.Text=t.ArtistText; if(MiniCover.Tag as string!=t.Album.CoverUrl) {MiniCover.Source=MusicItem.Image(t.Album.CoverUrl);MiniCover.Tag=t.Album.CoverUrl;} } MiniPlayGlyph.Glyph=App.Playback.Player.PlaybackSession.PlaybackState==MediaPlaybackState.Playing ? "\uE769" : "\uE768"; (ContentFrame.Content as PlayerPage)?.UpdatePosition(); (ContentFrame.Content as LyricsPage)?.UpdatePosition(); }
+  private void UpdatePlayback() { var t=App.Playback.Queue.Current; if(t!=null) { MiniTitle.Text=t.Name;MiniArtist.Text=t.ArtistText; if(MiniCover.Tag as string!=t.Album.CoverUrl) {MiniCover.Source=MusicItem.Image(t.Album.CoverUrl);MiniCover.Tag=t.Album.CoverUrl;} } MiniPlayGlyph.Glyph=App.Playback.Player.PlaybackSession.PlaybackState==MediaPlaybackState.Playing ? "\uE769" : "\uE768"; (ContentFrame.Content as SettingsPage)?.UpdateSleep(); (ContentFrame.Content as PlayerPage)?.UpdatePosition(); (ContentFrame.Content as LyricsPage)?.UpdatePosition(); }
   public void SetBackground(bool isBackground) { if(isBackground) clock.Stop(); else {clock.Start();UpdatePlayback();} }
  }
 }

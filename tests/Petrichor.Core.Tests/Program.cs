@@ -38,6 +38,22 @@ internal static class Program {
     private static void Check(bool value, string label) { if (!value) throw new Exception("FAIL: " + label); Console.WriteLine("PASS: " + label); count++; }
     private static async Task ExpectApi(Func<Task> action, int code, string label) { try { await action(); throw new Exception("No exception: " + label); } catch (MusicApiException e) { Check(e.Code == code, label); } }
     private static async Task Main(string[] args) {
+        using (var timer = new SleepTimer()) {
+            int pauses = 0;
+            var original = timer.Schedule(TimeSpan.FromMinutes(15), () => pauses++);
+            Check(timer.Remaining.HasValue, "Timer exposes remaining time");
+            var replacement = timer.Schedule(TimeSpan.FromMilliseconds(50), () => pauses++);
+            await Task.WhenAll(original, replacement);
+            Check(pauses == 1 && timer.Remaining == null, "Only replacement expires, once");
+            var pending = timer.Schedule(TimeSpan.FromMinutes(5), () => pauses++);
+            await timer.Schedule(null, null);
+            await pending;
+            Check(pauses == 1 && timer.Remaining == null, "Cancel prevents pause");
+            pending = timer.Schedule(TimeSpan.FromMinutes(5), () => pauses++);
+            timer.Dispose();
+            await pending;
+            Check(pauses == 1 && timer.Remaining == null, "Dispose cancels timer");
+        }
         var crypto = new DesktopCrypto();
         var fields = new WeapiCrypto(crypto).Encrypt("{\"s\":\"雨\"}");
         Check(DesktopCrypto.Decrypt(DesktopCrypto.Decrypt(fields["params"], new string('a',16)), "0CoJUm6Qyw8W8jud") == "{\"s\":\"雨\"}", "WEAPI two AES-CBC/PKCS7 layers preserve UTF-8");

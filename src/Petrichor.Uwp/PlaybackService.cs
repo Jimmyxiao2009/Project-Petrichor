@@ -16,7 +16,8 @@ namespace Petrichor.Uwp
         private readonly LibraryStore history;
         private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
-        private CancellationTokenSource sleepTimer;
+        private readonly SleepTimer sleepTimer = new SleepTimer();
+        public TimeSpan? SleepRemaining => sleepTimer.Remaining;
         private MediaPlaybackItem currentItem;
         private int revision;
         private bool disposed;
@@ -113,12 +114,19 @@ namespace Petrichor.Uwp
             else if (currentItem != null) Player.Play();
         }
         public void Seek(TimeSpan position) { ThrowIfDisposed(); var duration = Player.PlaybackSession.NaturalDuration; if (position < TimeSpan.Zero) position = TimeSpan.Zero; if (duration > TimeSpan.Zero && position > duration) position = duration; Player.PlaybackSession.Position = position; }
-        public void SetSleepTimer(TimeSpan? duration) {
-            ThrowIfDisposed(); sleepTimer?.Cancel(); sleepTimer?.Dispose(); sleepTimer = null;
-            if (!duration.HasValue) return; if (duration.Value <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(duration));
-            sleepTimer = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token); RunSleepTimer(duration.Value, sleepTimer.Token);
+        public async void SetSleepTimer(TimeSpan? duration)
+        {
+            ThrowIfDisposed();
+            try
+            {
+                await sleepTimer.Schedule(duration, () =>
+                {
+                    Interlocked.Increment(ref revision);
+                    Player.Pause();
+                }).ConfigureAwait(false);
+            }
+            catch (Exception error) { if (!disposed) Error?.Invoke(this, new PlaybackErrorEventArgs(error)); }
         }
-        private async void RunSleepTimer(TimeSpan duration, CancellationToken ct) { try { await Task.Delay(duration, ct); if (!disposed) Player.Pause(); } catch (OperationCanceledException) { } }
         private async void OnNext(MediaPlaybackCommandManager sender, MediaPlaybackCommandManagerNextReceivedEventArgs args) { args.Handled = true; await HandleMoveAsync(true, false); }
         private async void OnPrevious(MediaPlaybackCommandManager sender, MediaPlaybackCommandManagerPreviousReceivedEventArgs args) { args.Handled = true; await HandleMoveAsync(false, false); }
         private async void OnEnded(MediaPlayer sender, object args) { await HandleMoveAsync(true, true); }
@@ -127,7 +135,7 @@ namespace Petrichor.Uwp
         private void ClearSource() { PlaybackStopped?.Invoke(this, EventArgs.Empty); Player.Source = null; currentItem?.Source.Dispose(); currentItem = null; CurrentStream = null; }
         private void ThrowIfDisposed() { if (disposed) throw new ObjectDisposedException(nameof(PlaybackService)); }
         public void Dispose() {
-            if (disposed) return; disposed = true; Interlocked.Increment(ref revision); lifetime.Cancel(); sleepTimer?.Cancel(); sleepTimer?.Dispose();
+            if (disposed) return; disposed = true; Interlocked.Increment(ref revision); lifetime.Cancel(); sleepTimer.Dispose();
             Player.MediaEnded -= OnEnded; Player.MediaFailed -= OnFailed; Player.CommandManager.NextReceived -= OnNext; Player.CommandManager.PreviousReceived -= OnPrevious;
             Player.Pause(); ClearSource(); Player.Dispose(); lifetime.Dispose();
         }
