@@ -15,7 +15,7 @@
         <ColumnDefinition />
         <ColumnDefinition Width="64" />
       </Grid.ColumnDefinitions>
-      <TextBox x:Name="Query" PlaceholderText="歌曲、歌手、专辑或歌单" KeyDown="QueryKeyDown" AutomationProperties.Name="搜索关键词" />
+      <TextBox x:Name="Query" PlaceholderText="歌曲、歌手、专辑、歌单或播客" KeyDown="QueryKeyDown" AutomationProperties.Name="搜索关键词" />
       <Button Grid.Column="1" Click="SubmitClick" Style="{StaticResource AccentButton}">
         <base:IconLabel Glyph="" Text="搜索" />
       </Button>
@@ -26,6 +26,7 @@
         <ComboBoxItem Content="歌单" />
         <ComboBoxItem Content="歌手" />
         <ComboBoxItem Content="专辑" />
+        <ComboBoxItem Content="播客" />
       </ComboBox>
       <TextBlock x:Name="Status" Text="输入关键词，寻找下一首喜欢的音乐。" TextWrapping="Wrap" Foreground="{StaticResource SecondaryText}" />
     </StackPanel>

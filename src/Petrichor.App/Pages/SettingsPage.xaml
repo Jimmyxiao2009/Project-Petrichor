@@ -7,8 +7,9 @@
         <ComboBoxItem Content="标准 · 128 kbps" />
         <ComboBoxItem Content="较高 · 192 kbps" />
         <ComboBoxItem Content="极高 · 320 kbps" />
+        <ComboBoxItem Content="无损 · FLAC" />
       </ComboBox>
-      <TextBlock Text="部分歌曲需要会员，音质以实际播放为准。" TextWrapping="Wrap" Foreground="{StaticResource SecondaryText}" FontSize="11" Margin="0,8,0,0" />
+      <TextBlock Text="无损需账号和曲目支持。播放器会显示实际音质，无法获取无损时尝试普通音质。" TextWrapping="Wrap" Foreground="{StaticResource SecondaryText}" FontSize="11" Margin="0,8,0,0" />
       <TextBlock Text="播放方式" Style="{StaticResource SectionTitle}" />
       <ComboBox x:Name="Repeat" HorizontalAlignment="Stretch" SelectionChanged="RepeatChanged">
         <ComboBoxItem Content="顺序播放" />
@@ -23,6 +24,13 @@
         <ComboBoxItem Content="30 分钟后暂停" />
         <ComboBoxItem Content="60 分钟后暂停" />
       </ComboBox>
+      <TextBlock Text="下载位置" Style="{StaticResource SectionTitle}" />
+      <TextBlock x:Name="DownloadPath" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource SecondaryText}" />
+      <StackPanel Orientation="Horizontal">
+        <Button Content="选择文件夹" Click="ChooseFolderClick" Style="{StaticResource MetroButton}" />
+        <Button Content="恢复默认" Click="ResetFolderClick" Style="{StaticResource MetroButton}" />
+      </StackPanel>
+      <TextBlock Text="新下载会保存到这里，已有文件保留在原位置。" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource SecondaryText}"/>
       <TextBlock Text="歌词与图片缓存" Style="{StaticResource SectionTitle}" />
       <TextBlock x:Name="CacheStatus" Foreground="{StaticResource SecondaryText}" FontSize="12" />
       <Button Click="ClearCacheClick" Style="{StaticResource MetroButton}" HorizontalAlignment="Left">
@@ -30,12 +38,15 @@
       </Button>
       <TextBlock Text="已缓存的歌曲会保留。" Foreground="{StaticResource SecondaryText}" TextWrapping="Wrap" FontSize="11" />
       <TextBlock Text="Mega 活动与分享" Style="{StaticResource SectionTitle}" />
+      <Button Content="连接设置" Style="{StaticResource MetroButton}" Click="ConnectionClick" HorizontalAlignment="Left"/>
+      <StackPanel x:Name="ConnectionPanel" Visibility="Collapsed">
       <TextBox x:Name="MegaApiBase" Header="API 地址" PlaceholderText="https://api.example.com" InputScope="Url" />
       <TextBox x:Name="MegaAppId" Header="App ID" PlaceholderText="app-your-client-id" Margin="0,8,0,0" />
+      <ToggleSwitch x:Name="MegaAllowHttp" Header="允许本地 HTTP（仅开发）" Toggled="MegaEnabledChanged" Margin="0,4,0,0" />
+      </StackPanel>
       <ToggleSwitch x:Name="MegaEnabled" Header="启用 Mega 集成" Toggled="MegaEnabledChanged" Margin="0,12,0,0" />
       <ToggleSwitch x:Name="MegaActivity" Header="共享收听活动" Toggled="MegaEnabledChanged" Margin="0,4,0,0" />
       <TextBlock Text="还需在 Social 的活动隐私中选择实时、历史和可见范围。" TextWrapping="Wrap" />
-      <ToggleSwitch x:Name="MegaAllowHttp" Header="允许本地 HTTP（仅开发）" Toggled="MegaEnabledChanged" Margin="0,4,0,0" />
       <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
         <Button x:Name="MegaSignIn" Click="MegaSignInClick" Style="{StaticResource MetroButton}">
           <base:IconLabel Glyph="" Text="登录 Mega" />

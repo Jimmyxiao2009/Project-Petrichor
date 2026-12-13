@@ -15,10 +15,17 @@ namespace Petrichor.App {
   private int busyCount;
   public bool LyricsControlsVisible=>!Windows.Storage.ApplicationData.Current.LocalSettings.Values.ContainsKey("lyricsControls")||(bool)Windows.Storage.ApplicationData.Current.LocalSettings.Values["lyricsControls"];
   public void SetLyricsControlsVisible(bool visible){Windows.Storage.ApplicationData.Current.LocalSettings.Values["lyricsControls"]=visible;UpdateControlsVisibility();}
-  private void UpdateControlsVisibility(){bool visible=ContentFrame.CurrentSourcePageType!=typeof(PlayerPage)&&(ContentFrame.CurrentSourcePageType!=typeof(LyricsPage)||LyricsControlsVisible);MiniPlayer.Visibility=visible?Visibility.Visible:Visibility.Collapsed;MiniPlayerRow.Height=new GridLength(visible?60:0);}
+  private void UpdateControlsVisibility(){bool visible=ContentFrame.CurrentSourcePageType!=typeof(PlayerPage)&&(ContentFrame.CurrentSourcePageType!=typeof(LyricsPage)||LyricsControlsVisible);MiniPlayer.Visibility=visible?Visibility.Visible:Visibility.Collapsed;MiniPlayerRow.Height=new GridLength(visible?60:0);
+   bool wide=ActualWidth>ActualHeight && ActualWidth>=460 && ActualHeight>0;
+   var player=ContentFrame.Content as PlayerPage;
+   bool landscape=wide && player!=null;
+   NavigationRow.Height=new GridLength(landscape?0:58);
+   NavigationBar.Visibility=landscape?Visibility.Collapsed:Visibility.Visible;
+   player?.SetLandscape(landscape);
+  }
   public Frame NavigationFrame => ContentFrame;
   public Shell() {
-   InitializeComponent(); Current=this; Loaded+=OnLoaded;
+   InitializeComponent(); Current=this; SizeChanged+=(s,e)=>UpdateControlsVisibility(); Loaded+=OnLoaded;
    App.Playback.TrackChanged+=OnTrackChanged; App.Playback.Error+=OnPlaybackError;
    App.Playback.Player.PlaybackSession.PlaybackStateChanged+=OnPlaybackStateChanged;
    SystemNavigationManager.GetForCurrentView().BackRequested+=OnBack;

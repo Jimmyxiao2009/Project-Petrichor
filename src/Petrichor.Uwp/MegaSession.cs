@@ -53,7 +53,7 @@ namespace Petrichor.Uwp
             }
         }
 
-        public async Task SignInAsync()
+        public async Task SignInAsync(Func<Uri, Uri, Task<Uri>> authorizeInApp = null)
         {
             EnsureConfigured();
             var authority = Authority;
@@ -73,25 +73,29 @@ namespace Petrichor.Uwp
                 "&scope=" + Uri.EscapeDataString(scopes);
 
             WriteVault(PendingResource, new PendingRecord { State = state, Verifier = verifier });
-            WebAuthenticationResult result;
+            Uri callback;
             try
             {
-                result = await WebAuthenticationBroker.AuthenticateAsync(
-                    WebAuthenticationOptions.None,
-                    new Uri(authorize),
-                    new Uri(Options.RedirectUri)).AsTask().ConfigureAwait(false);
+                var start = new Uri(authorize);
+                var redirect = new Uri(Options.RedirectUri);
+                if (authorizeInApp != null)
+                {
+                    callback = await authorizeInApp(start, redirect).ConfigureAwait(false);
+                }
+                else
+                {
+                    var result = await WebAuthenticationBroker.AuthenticateAsync(
+                        WebAuthenticationOptions.None, start, redirect).AsTask().ConfigureAwait(false);
+                    if (result.ResponseStatus != WebAuthenticationStatus.Success)
+                        throw new MegaApiException(401, "OAUTH_CANCELLED", "Mega sign-in was cancelled.");
+                    callback = new Uri(result.ResponseData);
+                }
             }
             finally
             {
                 RemoveVault(PendingResource);
             }
 
-            if (result.ResponseStatus != WebAuthenticationStatus.Success)
-            {
-                throw new MegaApiException(401, "OAUTH_CANCELLED", "Mega sign-in was cancelled.");
-            }
-
-            var callback = new Uri(result.ResponseData);
             if (authority != Authority || callback.AbsoluteUri.Split('?')[0] != Options.RedirectUri || callback.Fragment.Length != 0)
                 throw new MegaApiException(400, "INVALID_REDIRECT", "Unexpected Mega callback.");
             var query = ParseQuery(callback.Query);

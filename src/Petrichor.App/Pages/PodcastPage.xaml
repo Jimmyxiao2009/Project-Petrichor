@@ -1,0 +1,21 @@
+<base:MusicPage x:Class="Petrichor.App.Pages.PodcastPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:base="using:Petrichor.App">
+  <Grid Margin="18,16,18,6">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid Margin="0,0,0,12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Image x:Name="Art" Width="64" Height="64" Stretch="Uniform"/>
+      <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
+        <TextBlock x:Name="Title" FontSize="20" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="Host" FontSize="13" Foreground="{StaticResource SecondaryText}" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <Button Grid.Column="2" Style="{StaticResource AccentButton}" x:Name="PlayAll" Click="PlayClick" IsEnabled="False" AutomationProperties.Name="从第一期开始播放">
+        <SymbolIcon Symbol="Play"/>
+      </Button>
+    </Grid>
+    <ListView Grid.Row="1" x:Name="Episodes" SelectionMode="None" ItemTemplate="{StaticResource MusicRowTemplate}" IsItemClickEnabled="True" ItemClick="EpisodeClick"/>
+    <TextBlock Grid.Row="1" x:Name="Hint" VerticalAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource SecondaryText}"/>
+    <Button Grid.Row="2" x:Name="More" Content="加载更多节目" Style="{StaticResource MetroButton}" Click="MoreClick" Visibility="Collapsed" HorizontalAlignment="Center"/>
+  </Grid>
+</base:MusicPage>

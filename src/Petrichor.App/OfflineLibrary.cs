@@ -11,10 +11,11 @@ using Windows.Networking.BackgroundTransfer;
 using Windows.Security.Cryptography;
 using Windows.Security.Cryptography.Core;
 using Windows.Storage;
+using Windows.Storage.AccessCache;
 using Windows.Storage.FileProperties;
 namespace Petrichor.App {
  public sealed class DownloadEntry : INotifyPropertyChanged {
-  public Track Track {get;set;} public string FileName {get;set;} public bool Completed {get;set;} public bool Failed {get;set;}
+  public Track Track {get;set;} public string FileName {get;set;} public string FolderToken {get;set;} public bool Completed {get;set;} public bool Failed {get;set;}
   [JsonIgnore] public string Title=>Track?.Name;
   [JsonIgnore] public string Artist=>Track?.ArtistText;
   [JsonIgnore] public double Percent {get;set;}
@@ -58,20 +59,57 @@ namespace Petrichor.App {
   }
   public async Task<List<DownloadEntry>> GetDownloadsAsync(){await InitializeAsync();return downloads.ToList();}
   public async Task<bool> IsDownloadedAsync(long id){await InitializeAsync();return downloads.Any(x=>x.Track.Id==id&&x.Completed);}
+  private const string DestinationKey = "Petrichor.DownloadFolder";
+  private string DestinationToken => folderName == null ? ApplicationData.Current.LocalSettings.Values[DestinationKey] as string : null;
+  public void SetDownloadFolder(StorageFolder folder){
+   var values = ApplicationData.Current.LocalSettings.Values;
+   if(folder == null){values.Remove(DestinationKey);return;}
+   // Never change the token of an earlier download when the destination changes.
+   var access = StorageApplicationPermissions.FutureAccessList;
+   var token = "PetrichorMusic" + (string.IsNullOrEmpty(folder.Path) ? Guid.NewGuid().ToString("N") : Hash(folder.Path.ToUpperInvariant()));
+   access.AddOrReplace(token, folder);
+   values[DestinationKey] = token;
+  }
+  private async Task<StorageFolder> ResolveFolderAsync(string token){
+   if(string.IsNullOrEmpty(token)) return music;
+   var list=StorageApplicationPermissions.FutureAccessList;
+   if(!list.ContainsItem(token))return null;
+   try{return await list.GetFolderAsync(token);}
+   catch(Exception e) when (e is UnauthorizedAccessException || e is System.IO.FileNotFoundException || e is System.IO.DirectoryNotFoundException){return null;}
+  }
+  public async Task<string> DescribeFolderAsync(){
+   await InitializeAsync();
+   var token=DestinationToken;
+   if(token==null)return "应用内下载文件夹";
+   var folder=await ResolveFolderAsync(token);
+   if(folder==null)return "文件夹不可用，请重新选择";
+   return string.IsNullOrEmpty(folder.Path)?folder.DisplayName:folder.Path;
+  }
+  private static string TrackFileName(Track track){
+   var name=track.Name+" - "+track.ArtistText;
+   var clean=new string(name.Select(c=>c<32 || "<>:\"/\\|?*".Contains(c)?'_':c).ToArray());
+   if(clean.Length>80)clean=clean.Substring(0,char.IsHighSurrogate(clean[79])?79:80);
+   return clean.Trim().TrimEnd('.')+" ("+track.Id+")";
+  }
   public async Task DownloadAsync(Track track,AudioQuality quality,CancellationToken ct=default(CancellationToken)){
    if(track==null||track.Id<=0)throw new InvalidOperationException("Choose an online track");
    await InitializeAsync();await prepareGate.WaitAsync(ct);
    try{
     var entry=downloads.FirstOrDefault(x=>x.Track.Id==track.Id);
-    if(entry?.Completed==true||operations.ContainsKey(track.Id))return;
+    if(operations.ContainsKey(track.Id))return;
+    if(entry?.Completed==true && await FindAudioAsync(track)!=null)return;
+    var token=DestinationToken;
+    var folder=await ResolveFolderAsync(token);
+    if(folder==null)throw new System.IO.DirectoryNotFoundException("下载位置不可用");
     var stream=await api.GetStreamAsync(track.Id,quality,ct);
     if(stream.IsPreview)throw new MusicApiException(460,"Preview only");
     ct.ThrowIfCancellationRequested();
     string format=(stream.Format??"mp3").ToLowerInvariant();
     string extension=new[]{"mp3","flac","aac","m4a","ogg","wav"}.Contains(format)?"."+format:".mp3";
-    var destination=await music.CreateFileAsync(track.Id+extension,CreationCollisionOption.ReplaceExisting);
+    var name=token==null?track.Id.ToString():TrackFileName(track);
+    var destination=await folder.CreateFileAsync(name+extension,CreationCollisionOption.GenerateUniqueName);
     if(entry==null){entry=new DownloadEntry {Track=track};downloads.Add(entry);}
-    entry.FileName=destination.Name;entry.Completed=false;entry.Failed=false;entry.Percent=0;entry.Paused=false;
+    entry.FolderToken=token;entry.FileName=destination.Name;entry.Completed=false;entry.Failed=false;entry.Percent=0;entry.Paused=false;
     var operation=new BackgroundDownloader {TransferGroup=group}.CreateDownload(stream.Url,destination);
     operations[track.Id]=operation;
     await SaveAsync();entry.Update();Changed?.Invoke(this,EventArgs.Empty);ObserveAsync(entry,operation,true);
@@ -100,9 +138,20 @@ namespace Petrichor.App {
   }
   public async Task<StorageFile> FindAudioAsync(Track track){
    await InitializeAsync();
-   if(!string.IsNullOrWhiteSpace(track.LocalFilePath)){try{return await StorageFile.GetFileFromPathAsync(track.LocalFilePath);}catch(System.IO.FileNotFoundException){}}
    var entry=downloads.FirstOrDefault(x=>x.Track.Id==track.Id&&x.Completed);
-   return entry==null?null:await music.TryGetItemAsync(entry.FileName) as StorageFile;
+   if(entry!=null){
+    var folder=await ResolveFolderAsync(entry.FolderToken);
+    if(folder==null) return null;
+    var file=await folder.TryGetItemAsync(entry.FileName) as StorageFile;
+    if(file!=null)return file;
+    entry.Completed=false;entry.Failed=true;entry.Update();
+    await SaveAsync();
+   }
+   if(track.Id<0&&!string.IsNullOrWhiteSpace(track.LocalFilePath)){
+    try{return await StorageFile.GetFileFromPathAsync(track.LocalFilePath);}
+    catch(System.IO.FileNotFoundException){return null;}
+   }
+   return null;
   }
   private static string Hash(string value){var p=HashAlgorithmProvider.OpenAlgorithm(HashAlgorithmNames.Sha256);return CryptographicBuffer.EncodeToHexString(p.HashData(CryptographicBuffer.ConvertStringToBinary(value,BinaryStringEncoding.Utf8)));}
   public Task<Uri> GetCoverAsync(string url){

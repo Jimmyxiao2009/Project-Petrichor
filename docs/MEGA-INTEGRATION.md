@@ -1,5 +1,17 @@
 # Petrichor 与 Mega R10
 
+## 2026-12-13 外部内测 0.3.3.6
+
+本轮以远端 main 6947eee 及集成分支 266eade 为基础。远端 Windows 项目未找到用户描述的无损版，以下是新增实现，未覆盖其他设备上未推送的代码。
+
+- “更多”增加无损音质，按账号权限请求 FLAC。服务没有提供该音源时请求常规音质，保留试听和不可播放限制。已下载的本地文件仍优先播放。下载目录使用系统选择器与 FutureAccessList；每条下载保存原目录令牌，避免切换后旧文件失联。不会搬移已有文件。
+- “搜索 → 播客”列出电台，进入后按页读取节目，按节目主音轨 ID 播放。播放器支持双击和捏合缩放。横屏收起导航与辅助按钮，保留封面、同步歌词、进度、时间和播放控制。歌单和播放器使用 E72D 分享图标。
+- “更多 → 登录 Mega”使用包内地址和 App ID。仅含测试签发者的测试包使用同源应用内登录页，保留 PKCE、回调校验和手动授权。通用包仍使用 WebAuthenticationBroker。收听活动仍须用户主动打开。
+- 构建清单为 0.3.3.5。用 MegaApp-Ecosystem 的 New-TestTrustPackage.ps1 再签名得到 0.3.3.6。开发机升级保留 CN=Petrichor.Development。仅新用户内测包增加 -SharedBetaPublisher，与 Social 共用签名并使用独立 PhoneProductId。两者不能相互原位升级。不要卸载有本地数据的旧版本。
+- `dotnet run --project tests/Petrichor.Core.Tests -c Release -- --media-check` 通过 53 项离线检查、实际播客搜索、节目列表和播放地址读取。匿名请求返回 MP3 约 320 kbps。无损返回值处理经固定响应测试，尚需有权限的账号验证实际 FLAC 播放。真机还需检查选目录跨重启、屏幕旋转、缩放、分享、登录回跳以及在全新设备上的证书信任。
+
+下方为早期版本与通用构建说明。
+
 ## 接入
 
 服务端部署并应用迁移后，用有权管理应用的账号，在 MegaApp-Ecosystem 的 `reboot/platform-v2` 分支执行 `scripts/first-party/Register-Petrichor.ps1 -BaseUrl $origin`。通过当前进程的 `MEGAAPP_DEVELOPER_TOKEN` 提供会话。此脚本使用同目录的 `petrichor.json` 注册版本 1.0.0 和声明式模板。记录目标实例返回的 AppId，不要使用临时测试库的 ID。

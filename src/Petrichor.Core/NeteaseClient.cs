@@ -166,11 +166,21 @@ namespace Petrichor.Core
         }
         public async Task<StreamInfo> GetStreamAsync(long id, AudioQuality quality = AudioQuality.Standard, CancellationToken ct = default(CancellationToken)) {
             if (!Enum.IsDefined(typeof(AudioQuality), quality)) throw new ArgumentOutOfRangeException(nameof(quality));
-            var j = await RequestAsync("song/enhance/player/url", Data("ids", "[" + ValidId(id) + "]", "br", (int)quality), ct).ConfigureAwait(false);
+            var ids = "[" + ValidId(id) + "]";
+            var j = quality == AudioQuality.Lossless
+                ? await RequestEapiAsync("song/enhance/player/url/v1", Data("ids", ids, "level", "lossless", "encodeType", "flac"), ct).ConfigureAwait(false)
+                : await RequestAsync("song/enhance/player/url", Data("ids", ids, "br", (int)quality), ct).ConfigureAwait(false);
             var s = j["data"]?.FirstOrDefault(); Uri url;
-            if (s == null || !Uri.TryCreate((string)s["url"], UriKind.Absolute, out url)) throw new MusicApiException(403, "当前账号无法播放这首歌，可能需要会员或暂不可用");
+            if (s == null || !Uri.TryCreate((string)s["url"], UriKind.Absolute, out url))
+            {
+                // Some titles have no lossless rendition. Request the normal
+                // account-authorized stream, preserving preview and denial.
+                if (quality == AudioQuality.Lossless)
+                    return await GetStreamAsync(id, AudioQuality.VeryHigh, ct).ConfigureAwait(false);
+                throw new MusicApiException(403, "当前账号无法播放这首歌，可能需要会员或暂不可用");
+            }
             if (url.Scheme != "http" && url.Scheme != "https") throw new MusicApiException(502, "无效的播放地址");
-            return new StreamInfo { TrackId = (long?)s["id"] ?? id, Url = url, Format = (string)s["type"] ?? "mp3", Bitrate = (int?)s["br"] ?? (int)quality, ExpiresAt = DateTimeOffset.UtcNow.AddSeconds((int?)s["expi"] ?? 1200), IsPreview = s["freeTrialInfo"] != null && s["freeTrialInfo"].Type != JTokenType.Null, Trial = s["freeTrialInfo"] as JObject };
+            return new StreamInfo { TrackId = (long?)s["id"] ?? id, Url = url, Format = (string)s["type"] ?? "mp3", Bitrate = (int?)s["br"] ?? (quality == AudioQuality.Lossless ? 0 : (int)quality), ExpiresAt = DateTimeOffset.UtcNow.AddSeconds((int?)s["expi"] ?? 1200), IsPreview = s["freeTrialInfo"] != null && s["freeTrialInfo"].Type != JTokenType.Null, Trial = s["freeTrialInfo"] as JObject };
         }
         public async Task<List<Track>> GetDailySongsAsync(CancellationToken ct = default(CancellationToken)) { RequireLogin(); var j = await RequestAsync("v3/discovery/recommend/songs", Data(), ct).ConfigureAwait(false); return (j["data"]?["dailySongs"] ?? new JArray()).Select(Track.From).ToList(); }
         public async Task<List<Track>> GetPrivateFmAsync(CancellationToken ct = default(CancellationToken)) { RequireLogin(); var j = await RequestAsync("v1/radio/get", Data(), ct).ConfigureAwait(false); return (j["data"] ?? new JArray()).Select(Track.From).ToList(); }

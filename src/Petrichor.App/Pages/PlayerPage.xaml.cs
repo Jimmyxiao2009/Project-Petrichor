@@ -3,6 +3,52 @@ using System;using System.Linq;using System.Threading.Tasks;using Petrichor.Core
   private bool updating,liked;private long shown,likedId;public long TrackId=>shown;
   public PlayerPage(){InitializeComponent();}
   protected override Task LoadAsync(object p){UpdatePosition();return Task.FromResult(0);}
+  private bool landscape;
+  private System.Collections.Generic.List<LyricLine> lines;
+  private long requested;
+  public void SetLandscape(bool wide){
+   if(landscape==wide)return;
+   landscape=wide;
+   var ordinary=wide?Visibility.Collapsed:Visibility.Visible;
+   Heading.Visibility=AlbumButton.Visibility=Extras.Visibility=Status.Visibility=ordinary;
+   LyricPane.Visibility=ExitWide.Visibility=wide?Visibility.Visible:Visibility.Collapsed;
+   ArtworkWidth.Width=wide?new GridLength(0.85,GridUnitType.Star):new GridLength(0);
+   Grid.SetColumn(Artwork,wide?0:1);
+   Grid.SetRow(Artwork,wide?0:1);
+   Grid.SetRowSpan(Artwork,wide?5:1);
+   Artwork.Margin=wide?new Thickness(0,0,12,0):new Thickness(0,6,0,6);
+   UpdatePosition();
+  }
+  private void ExitClick(object sender,RoutedEventArgs args){
+   if(Frame.CanGoBack)Shell.Current.GoBack();else Shell.Current.Navigate(typeof(DiscoverPage));
+  }
+  private void CoverSizeChanged(object sender,SizeChangedEventArgs e){
+   Cover.Width=Math.Max(1,e.NewSize.Width);
+   Cover.Height=Math.Max(1,e.NewSize.Height);
+   if(Zoom.ZoomFactor>1)Zoom.ChangeView(0,0,1,true);
+  }
+  private void ZoomTapped(object sender,Windows.UI.Xaml.Input.DoubleTappedRoutedEventArgs args){
+   var point=args.GetPosition(Cover);
+   if(Zoom.ZoomFactor>1)Zoom.ChangeView(0,0,1,false);
+   else Zoom.ChangeView(Math.Max(0,point.X*2-Zoom.ActualWidth/2),Math.Max(0,point.Y*2-Zoom.ActualHeight/2),2,false);
+   args.Handled=true;
+  }
+  private async void FetchLyrics(Track track){
+   requested=track.Id;
+   try{
+    var result=await App.Offline.GetLyricsAsync(track,Token);
+    if(IsCurrent&&track.Id==shown)lines=result.Lines;
+   }catch(OperationCanceledException){}catch(Exception error){await App.LogAsync(error);}
+  }
+  private void ShowLyrics(Track track,TimeSpan position){
+   if(!landscape)return;
+   if(track!=null&&requested!=track.Id)FetchLyrics(track);
+   int index=lines==null||lines.Count==0?-1:LrcParser.FindActive(lines,position);
+   Before.Text=index>0?lines[index-1].Text:"";
+   Now.Text=index>=0?lines[index].Text:track?.Name??"选择歌曲开始播放";
+   After.Text=lines!=null&&index+1<lines.Count?lines[index+1].Text:index<0?track?.ArtistText??"":"";
+  }
+  private static string TimeLabel(TimeSpan time)=>time.TotalHours>=1?time.ToString(@"h\:mm\:ss"):time.ToString(@"mm\:ss");
   private async void RefreshLikedAsync(Track track){
    likedId=0;Like.IsEnabled=false;
    try{liked=App.Api.IsLoggedIn&&(await App.Api.GetLikedTrackIdsAsync(Token)).Contains(track.Id);
@@ -12,10 +58,13 @@ using System;using System.Linq;using System.Threading.Tasks;using Petrichor.Core
   }
   public void UpdatePosition(){
    var t=App.Playback.Queue.Current;var session=App.Playback.Player.PlaybackSession;
-   if(t!=null&&shown!=t.Id){shown=t.Id;Title.Text=t.Name;Artist.Content=t.ArtistText;AlbumButton.Content=t.Album.Name;Artist.IsEnabled=t.Artists.Any(a=>a.Id>0);AlbumButton.IsEnabled=t.Album.Id>0;Cover.Source=MusicItem.Image(t.Album.CoverUrl);if(t.Id>0)RefreshLikedAsync(t);}
+   if(t!=null&&shown!=t.Id){shown=t.Id;lines=null;requested=0;Zoom.ChangeView(0,0,1,true);Title.Text=t.Name;Artist.Content=t.ArtistText;AlbumButton.Content=t.Album.Name;Artist.IsEnabled=t.Artists.Any(a=>a.Id>0);AlbumButton.IsEnabled=t.Album.Id>0;Cover.Source=MusicItem.Image(t.Album.CoverUrl);if(t.Id>0)RefreshLikedAsync(t);}
    updating=true;Progress.Maximum=Math.Max(1,session.NaturalDuration.TotalSeconds);Progress.Value=Math.Min(Progress.Maximum,session.Position.TotalSeconds);updating=false;
-   Elapsed.Text=session.Position.ToString(@"mm\:ss");Duration.Text=session.NaturalDuration.ToString(@"mm\:ss");PlayGlyph.Glyph=session.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Playing?"\uE769":"\uE768";Download.IsEnabled=t!=null&&t.Id>0;
-   Status.Text=App.Playback.CurrentStream?.IsPreview==true?"正在试听":session.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Buffering?"正在缓冲…":"";
+   ShowLyrics(t,session.Position);
+   Elapsed.Text=TimeLabel(session.Position);Duration.Text=TimeLabel(session.NaturalDuration);PlayGlyph.Glyph=session.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Playing?"\uE769":"\uE768";Download.IsEnabled=t!=null&&t.Id>0;
+   var stream=App.Playback.CurrentStream;
+   var quality=stream==null?"":stream.IsLossless?"无损 · "+stream.Format.ToUpperInvariant():stream.Bitrate>0?(stream.Bitrate/1000)+" kbps":stream.Format;
+   Status.Text=stream?.IsPreview==true?"正在试听 · "+quality:session.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Buffering?"正在缓冲…":quality;
   }
   private void SeekChanged(object s,Windows.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e){if(!updating&&shown!=0)App.Playback.Seek(TimeSpan.FromSeconds(e.NewValue));}
   private async void PlayClick(object s,RoutedEventArgs e){if(App.Playback.Queue.Current==null){Shell.Current.Navigate(typeof(SearchPage));return;}await ExecuteAsync(async()=>{if(App.Playback.Player.PlaybackSession.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Playing)App.Playback.Pause();else await App.Playback.ResumeAsync();});}

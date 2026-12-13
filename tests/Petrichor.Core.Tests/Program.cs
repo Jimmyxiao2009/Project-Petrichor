@@ -116,7 +116,33 @@ queue.Replace(new[]{new Track{Id=1},new Track{Id=4}});queue.InsertNext(new[]{new
         var playlistCard = JObject.FromObject(mega.CreatePlaylistRegistration(5, "Playlist", "Creator", 2, "https://example.com/cover.jpg"));
         Check((string)albumCard["content_ref"]["content_type_id"] == "petrichor.album" && (string)playlistCard["content_ref"]["content_type_id"] == "petrichor.playlist", "Mega album and playlist cards use distinct content types");
         Check(mega.CanCreatePayload && !mega.CanShare, "Mega payload creation does not require an access token");
+        fake.Bodies.Enqueue(@"{'code':200,'data':[{'id':1,'url':'https://example.org/audio.flac','br':883000,'type':'flac'}]}");
+        var high = await client.GetStreamAsync(1,AudioQuality.Lossless);
+        Check(high.IsLossless && high.Bitrate == 883000 && (string)fake.LastPayload["level"] == "lossless" && (string)fake.LastPayload["encodeType"] == "flac", "Lossless request uses v1 and shows actual codec");
+        fake.Bodies.Enqueue(@"{'code':200,'data':[{'id':1,'url':'https://example.org/audio.mp3','br':128000,'type':'mp3','freeTrialInfo':{'end':30}}]}");
+        var fallback = await client.GetStreamAsync(1,AudioQuality.Lossless);
+        Check(!fallback.IsLossless && fallback.IsPreview && fallback.Bitrate == 128000, "Limited playback is not labelled lossless");
+        fake.Bodies.Enqueue(@"{'code':200,'result':{'djRadiosCount':2,'djRadios':[{'id':4,'name':'播客','dj':{'nickname':'主播'},'programCount':8}]}}");
+        var shows = await client.SearchPodcastsAsync("播客",1);
+        Check(shows.HasMore && shows.Items.Single().Host=="主播" && (int)fake.LastPayload["type"]==1009, "Podcast search and pagination");
+        fake.Bodies.Enqueue(@"{'code':200,'more':true,'programs':[{'id':2,'name':'一','mainSong':{'id':778}},{'id':3,'mainSong':null}]}");
+        var episodes = await client.GetEpisodesAsync(shows.Items.Single());
+        Check(episodes.Items.Single().Id==778 && episodes.Limit==2 && episodes.HasMore && (long)fake.LastPayload["radioId"]==4, "Play episode audio ID and skip missing streams");
+        fake.Bodies.Enqueue(@"{'code':200,'data':[{'id':4,'url':null}]}");
+        fake.Bodies.Enqueue(@"{'code':200,'data':[{'id':4,'url':null}]}");
+        await ExpectApi(() => client.GetStreamAsync(4,AudioQuality.Lossless), 403, "Unavailable fallback remains denied");
         Console.WriteLine($"All {count} checks passed.");
+        if(args.Contains("--media-check")){
+            using var probe = new NeteaseClient(new LiveCrypto(),new MemorySessionStore());
+            var radios = await probe.SearchPodcastsAsync("故事",3);
+            Check(radios.Items.Count>0,"Live podcast search");
+            var page = await probe.GetEpisodesAsync(radios.Items[0],3);
+            Check(page.Items.Count>0,"Live podcast episodes");
+            var stream = await probe.GetStreamAsync(page.Items[0].Id);
+            Check(stream.Url!=null,"Live podcast audio metadata");
+            var audio = await probe.GetStreamAsync(page.Items[0].Id,AudioQuality.Lossless);
+            Console.WriteLine("Account-permitted stream: "+audio.Format+" "+audio.Bitrate+" trial="+audio.IsPreview);
+        }
         if (args.Contains("--live")) {
             using var live = new NeteaseClient(new LiveCrypto(), new MemorySessionStore());
             try { var page = await live.SearchTracksAsync("晴天", 3); Check(page.Items.Count > 0, "LIVE: direct public NetEase search"); Console.WriteLine("Live tracks returned: " + page.Items.Count);
@@ -129,7 +155,7 @@ queue.Replace(new[]{new Track{Id=1},new Track{Id=4}});queue.InsertNext(new[]{new
             catch (MusicApiException e) { Console.Error.WriteLine($"LIVE failed: {e.Code} {e.Message}"); Environment.ExitCode = 2; }
         }
     }
-    private sealed class LiveCrypto : ICryptoProvider {
+    private sealed class LiveCrypto : ICryptoProvider, IEapiCryptoProvider {
         public byte[] Md5(byte[] bytes){using var hash=MD5.Create();return hash.ComputeHash(bytes);}
     public byte[] AesEcbPkcs7(byte[] input,byte[] key){using var aes=Aes.Create();aes.Key=key;aes.Mode=CipherMode.ECB;return aes.CreateEncryptor().TransformFinalBlock(input,0,input.Length);}
     public static string DecryptEapi(string hex){using var aes=Aes.Create();aes.Key=Encoding.UTF8.GetBytes("e82ckenh8dichen8");aes.Mode=CipherMode.ECB;var bytes=Convert.FromHexString(hex);return Encoding.UTF8.GetString(aes.CreateDecryptor().TransformFinalBlock(bytes,0,bytes.Length));}

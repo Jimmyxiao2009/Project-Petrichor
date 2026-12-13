@@ -45,6 +45,7 @@ namespace Petrichor.App {
    Shell.Current?.SetBusy(true);
    try { await action(); }
    catch(OperationCanceledException) { }
+   catch(System.IO.DirectoryNotFoundException e) { if(IsCurrent) Shell.Current?.Notify("找不到文件夹，请在设置中重新选择下载位置。"); await App.LogAsync(e); }
    catch(MusicApiException e) { if(IsCurrent) Shell.Current?.Notify(UserMessages.For(e)); }
    catch(Exception e) { if(IsCurrent) Shell.Current?.Notify("无法完成操作，请重试。"); await App.LogAsync(e); }
    finally { Shell.Current?.SetBusy(false); }
