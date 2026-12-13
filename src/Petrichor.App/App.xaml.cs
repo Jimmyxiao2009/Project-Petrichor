@@ -66,8 +66,8 @@ namespace Petrichor.App
     MegaPlayback.Error += async (s,e) => await LogAsync(e.Error);
    }
    if (!(Window.Current.Content is Shell)) Window.Current.Content = new Shell();
-   ApplicationView.PreferredLaunchViewSize = new Size(420,800); ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.PreferredLaunchViewSize;
-   var view = ApplicationView.GetForCurrentView(); view.SetPreferredMinSize(new Size(360,540)); view.TryResizeView(new Size(420,800));
+   ApplicationView.PreferredLaunchViewSize = new Size(380,680); ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.PreferredLaunchViewSize;
+   var view = ApplicationView.GetForCurrentView(); view.SetPreferredMinSize(new Size(320,240));
    view.TitleBar.BackgroundColor = Color.FromArgb(255,8,8,8); view.TitleBar.ForegroundColor = Colors.White; view.TitleBar.ButtonBackgroundColor = Color.FromArgb(255,8,8,8); view.TitleBar.ButtonForegroundColor = Colors.White;
    Window.Current.Activate();
   }

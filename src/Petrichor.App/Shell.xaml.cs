@@ -15,11 +15,11 @@ namespace Petrichor.App {
   private int busyCount;
   public bool LyricsControlsVisible=>!Windows.Storage.ApplicationData.Current.LocalSettings.Values.ContainsKey("lyricsControls")||(bool)Windows.Storage.ApplicationData.Current.LocalSettings.Values["lyricsControls"];
   public void SetLyricsControlsVisible(bool visible){Windows.Storage.ApplicationData.Current.LocalSettings.Values["lyricsControls"]=visible;UpdateControlsVisibility();}
-  private void UpdateControlsVisibility(){bool visible=ContentFrame.CurrentSourcePageType!=typeof(PlayerPage)&&(ContentFrame.CurrentSourcePageType!=typeof(LyricsPage)||LyricsControlsVisible);MiniPlayer.Visibility=visible?Visibility.Visible:Visibility.Collapsed;MiniPlayerRow.Height=new GridLength(visible?60:0);
+  private void UpdateControlsVisibility(){bool visible=ContentFrame.CurrentSourcePageType!=typeof(PlayerPage)&&(ContentFrame.CurrentSourcePageType!=typeof(LyricsPage)||LyricsControlsVisible);MiniPlayer.Visibility=visible?Visibility.Visible:Visibility.Collapsed;MiniPlayerRow.Height=new GridLength(visible?52:0);
    bool wide=ActualWidth>ActualHeight && ActualWidth>=460 && ActualHeight>0;
    var player=ContentFrame.Content as PlayerPage;
    bool landscape=wide && player!=null;
-   NavigationRow.Height=new GridLength(landscape?0:58);
+   NavigationRow.Height=new GridLength(landscape?0:48);
    NavigationBar.Visibility=landscape?Visibility.Collapsed:Visibility.Visible;
    player?.SetLandscape(landscape);
   }
@@ -28,7 +28,8 @@ namespace Petrichor.App {
    InitializeComponent(); Current=this; SizeChanged+=(s,e)=>UpdateControlsVisibility(); Loaded+=OnLoaded;
    App.Playback.TrackChanged+=OnTrackChanged; App.Playback.Error+=OnPlaybackError;
    App.Playback.Player.PlaybackSession.PlaybackStateChanged+=OnPlaybackStateChanged;
-   SystemNavigationManager.GetForCurrentView().BackRequested+=OnBack;
+   Loaded+=AttachBack;
+   Unloaded+=DetachBack;
    clock.Tick+=(s,e)=>UpdatePlayback();
    Navigate(typeof(DiscoverPage));
   }
@@ -38,14 +39,36 @@ namespace Petrichor.App {
    if(ContentFrame.CurrentSourcePageType==type && parameter==null) return;
    ContentFrame.Navigate(type,parameter);
    // The tab bar switches peer roots; only their child pages belong in the back stack.
-   if(IsHome(type)){ContentFrame.BackStack.Clear();ContentFrame.ForwardStack.Clear();SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility=AppViewBackButtonVisibility.Collapsed;}
+   if(IsHome(type)){ContentFrame.BackStack.Clear();ContentFrame.ForwardStack.Clear();UpdateBackVisibility();}
   }
-  public void GoBack() {
+  private BackInput back;
+  private bool CanReturn => ContentFrame.CanGoBack || (ContentFrame.Content != null && !(ContentFrame.Content is DiscoverPage));
+  private void AttachBack(object sender,RoutedEventArgs e) {
+   if(back!=null)return;
+   back=new BackInput(TryBack);
+   SystemNavigationManager.GetForCurrentView().BackRequested+=OnBack;
+   UpdateBackVisibility();
+  }
+  private void DetachBack(object sender,RoutedEventArgs e) {
+   SystemNavigationManager.GetForCurrentView().BackRequested-=OnBack;
+   back?.Dispose();
+   back=null;
+  }
+  private void UpdateBackVisibility() {
+   SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility=CanReturn ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+  }
+  public void GoBack() => TryBack();
+  private bool TryBack() {
    var page=ContentFrame.Content as MusicPage;
-   if(page!=null&&page.HandleBack())return;
-   if(ContentFrame.CanGoBack) ContentFrame.GoBack();
+   if(page!=null && page.HandleBack())return true;
+   if(ContentFrame.CanGoBack){ContentFrame.GoBack();return true;}
+   if(!CanReturn)return false;
+   Navigate(typeof(DiscoverPage));
+   return true;
   }
-  private void OnBack(object sender,BackRequestedEventArgs e) { if(!e.Handled&&ContentFrame.CanGoBack) {e.Handled=true;GoBack();} }
+  private void OnBack(object sender,BackRequestedEventArgs e) {
+   if(!e.Handled && back!=null && back.TryBack(false)) e.Handled=true;
+  }
   private void OnNavigated(object sender,NavigationEventArgs e) {
    UpdateControlsVisibility();var accent=(SolidColorBrush)Application.Current.Resources["Accent"];
    var muted=(SolidColorBrush)Application.Current.Resources["SecondaryText"];
@@ -56,7 +79,7 @@ namespace Petrichor.App {
     LibraryNav.Foreground=(type==typeof(LibraryPage)||type==typeof(DownloadsPage))?accent:muted;
     SettingsNav.Foreground=type==typeof(SettingsPage)?accent:muted;
    }
-   SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility=ContentFrame.CanGoBack ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+   UpdateBackVisibility();
   }
   public void Notify(string message) { if(App.IsDiagnosticsRunning)return; NoticeText.Text=message;Notice.Visibility=Visibility.Visible; }
   public void SetBusy(bool busy) { busyCount=Math.Max(0,busyCount+(busy ? 1 : -1)); Busy.Visibility=busyCount>0 ? Visibility.Visible : Visibility.Collapsed; }

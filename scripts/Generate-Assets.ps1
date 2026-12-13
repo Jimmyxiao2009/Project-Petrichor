@@ -11,5 +11,37 @@ function New-Art($name,$warm){
  $bmp.Save((Join-Path $assetsPath $name),[Drawing.Imaging.ImageFormat]::Png);$g.Dispose();$bmp.Dispose()
 }
 New-Art 'Forest.png' $false; New-Art 'Sunset.png' $true
-function New-Logo($name,$width,$height){$bmp=[Drawing.Bitmap]::new($width,$height);$g=[Drawing.Graphics]::FromImage($bmp);$g.SmoothingMode='AntiAlias';$g.Clear([Drawing.ColorTranslator]::FromHtml('#080808'));$s=[Math]::Min($width,$height)*0.48;$x=($width-$s)/2;$y=($height-$s)/2;$b=[Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#ef233c'));$g.FillRectangle($b,[single]$x,[single]$y,[single]$s,[single]$s);$pen=[Drawing.Pen]::new([Drawing.Color]::White,[single]([Math]::Max(1,$s/35)));foreach($dx in @(.28,.5,.72)){$g.DrawLine($pen,[single]($x+$s*$dx),[single]($y+$s*.27),[single]($x+$s*($dx-.12)),[single]($y+$s*.72))};$bmp.Save((Join-Path $assetsPath $name),[Drawing.Imaging.ImageFormat]::Png);$pen.Dispose();$b.Dispose();$g.Dispose();$bmp.Dispose()}
-New-Logo 'Square150x150Logo.png' 150 150;New-Logo 'Square44x44Logo.png' 44 44;New-Logo 'StoreLogo.png' 50 50;New-Logo 'Wide310x150Logo.png' 310 150;New-Logo 'SplashScreen.png' 620 300
+# Render each Windows resource directly from geometry, including small shell sizes.
+Add-Type -AssemblyName System.Drawing
+function New-Logo([string]$name,[int]$width,[int]$height) {
+    $bmp = [Drawing.Bitmap]::new($width,$height)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    $g.PixelOffsetMode = 'Half'
+    $g.Clear([Drawing.ColorTranslator]::FromHtml('#EC183B'))
+    $size = if ($name -like 'Splash*') { $height * 0.5 } else { $height }
+    $g.TranslateTransform(($width-$size)/2, ($height-$size)/2)
+    $g.ScaleTransform($size/100, $size/100)
+    $pen = [Drawing.Pen]::new([Drawing.Color]::White, 10)
+    $pen.StartCap = $pen.EndCap = 'Round'
+    $g.DrawLine($pen, 35, 32, 23, 68)
+    $g.DrawLine($pen, 59, 23, 41, 77)
+    $g.DrawLine($pen, 77, 32, 65, 68)
+    $pen.Dispose()
+    $bmp.Save((Join-Path $assetsPath $name),[Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose()
+    $bmp.Dispose()
+}
+foreach ($scale in 100,125,150,200,400) {
+    $suffix = if ($scale -eq 100) { '' } else { ".scale-$scale" }
+    foreach ($edge in 44,71,150,310) {
+        $px = [int][Math]::Round($edge*$scale/100, [MidpointRounding]::AwayFromZero)
+        New-Logo "Square$($edge)x$($edge)Logo$suffix.png" $px $px
+    }
+    New-Logo "StoreLogo$suffix.png" ([Math]::Ceiling($scale/2)) ([Math]::Ceiling($scale/2))
+    New-Logo "Wide310x150Logo$suffix.png" ($scale*3.1) ($scale*1.5)
+    New-Logo "SplashScreen$suffix.png" ($scale*6.2) ($scale*3)
+}
+foreach ($px in 16,20,24,32,40,48,64,96,256) {
+    New-Logo "Square44x44Logo.targetsize-$px.png" $px $px
+}

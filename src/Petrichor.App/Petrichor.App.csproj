@@ -20,6 +20,7 @@
  <ItemGroup Condition="'$(MegaServiceConfig)' != ''">
   <Content Include="$(MegaServiceConfig)" Link="MegaService.json" />
  </ItemGroup>
+<ItemGroup><SDKReference Include="WindowsMobile, Version=10.0.15063.0" /></ItemGroup>
 </Project>
 
 

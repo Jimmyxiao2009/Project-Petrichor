@@ -18,7 +18,7 @@ namespace Petrichor.App {
   private void SetCached(bool value){cached=value;PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(nameof(CacheVisibility)));}
   private async void CheckCachedAsync(){try{var track=Value as Track;if(track!=null)SetCached(await App.Offline.IsDownloadedAsync(track.Id));}catch(Exception error){await App.LogAsync(error);}}
   public static async void RefreshCacheBadgesAsync(){try{var saved=new HashSet<long>((await App.Offline.GetDownloadsAsync()).Where(x=>x.Completed).Select(x=>x.Track.Id));cacheItems.RemoveAll(x=>{MusicItem item;return !x.TryGetTarget(out item);});foreach(var reference in cacheItems){MusicItem item;if(reference.TryGetTarget(out item))item.SetCached(saved.Contains(((Track)item.Value).Id));}}catch(Exception error){await App.LogAsync(error);}}
-  public static void FitCovers(GridView list) {if(list.ActualWidth<=0)return;int columns=Math.Max(2,(int)Math.Floor(list.ActualWidth/168));double width=Math.Max(100,(list.ActualWidth-4)/columns-12);foreach(var item in list.Items.OfType<MusicItem>())item.TileWidth=width;}
+  public static void FitCovers(GridView list) {if(list.ActualWidth<=0)return;int columns=Math.Max(2,(int)Math.Floor(list.ActualWidth/144));double width=Math.Max(100,(list.ActualWidth-4)/columns-10);foreach(var item in list.Items.OfType<MusicItem>())item.TileWidth=width;}
   public object Value { get; set; } public string Title { get; set; } public string Subtitle { get; set; } private BitmapImage cover; public string CoverUrl {get;set;} public BitmapImage Cover {get=>cover??(cover=Image(CoverUrl));set=>cover=value;}
   public static BitmapImage Image(string url) {
    Uri uri;

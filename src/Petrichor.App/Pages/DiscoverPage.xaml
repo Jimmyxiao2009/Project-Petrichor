@@ -1,6 +1,6 @@
 <base:MusicPage x:Class="Petrichor.App.Pages.DiscoverPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:base="using:Petrichor.App">
   <ScrollViewer>
-    <StackPanel Margin="20,20,20,20">
+    <StackPanel Margin="14,12,14,20">
       <TextBlock Text="发现" Style="{StaticResource PageTitle}" />
       <Grid Margin="0,0,0,4">
         <Grid.ColumnDefinitions>
