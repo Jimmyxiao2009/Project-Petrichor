@@ -1,10 +1,11 @@
 # Petrichor 与 Mega R10
 
-## 2026-12-16 正式环境迁移（`https://api.mobilecore.win`）
+## 2026-12-16 正式环境迁移（`https://api.mobilecore.win`）与统一第一方签名
 
 - Release 构建默认打包 `src/Petrichor.App/MegaService.production.json` 为 `MegaService.json`，指向统一正式 API 入口 `https://api.mobilecore.win` 及既有 App ID `app-7e9847e9ec7080a7`。
-- 不再注入 `MegaTestIssuer.cer`，也不再使用自签名 `103.236.91.136:6680`；生产 HTTPS 依赖系统公开受信任根证书与 `WebAuthenticationBroker` 授权。
-- 从旧内测版（如 `0.3.3.12`）升级时，`App` 与 `MegaSession` 会自动将已保存的 `https://103.236.91.136:6680` 设置与 PasswordVault `TokenRecord.Authority` 原位迁移至 `https://api.mobilecore.win`，保留已登录状态、歌单与本地下载。
+- 不再注入 `MegaTestIssuer.cer`，也不再区分 Dev / SharedBeta 多套签名渠道；全部第一方应用统一采用 Mega 签名证书（`CN=MegaApp-UwpProbe-Test`，指纹 `718A5E27677C6F4C33A2B9908A3A054239CA09A5`），保留 `Petrichor.Music` 独立包名与 `PhoneProductId`。
+- 首次从旧 `CN=Petrichor.Development` 或其他历史签名版本切换时，如系统提示签名冲突，请先备份本地歌单/下载目录并在卸载旧包后重新安装（安装前请先安装公开根证书 `MegaApp-Signing-Cert.cer` 至“受信任人/TrustedPeople”或“本地计算机-受信任的根证书颁发机构”，切勿索取或分发私钥/PFX）。
+- 同签名原位升级（如与后续统一签名版本间升级）会自动将旧 `:6680` 设置与 PasswordVault `TokenRecord.Authority` 迁移至 `https://api.mobilecore.win`。
 
 ## 2026-12-13 外部内测 0.3.3.6
 
