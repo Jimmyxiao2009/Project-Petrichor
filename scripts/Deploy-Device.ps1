@@ -28,7 +28,8 @@ function ParseResponse($response){
 $os=ParseResponse (PortalRequest '/api/os/info')
 Write-Output ('Device: '+$os.OsEdition+' '+$os.OsVersion)
 if($os.OsEdition -notmatch 'Mobile' -or $os.OsVersion -notmatch 'arm'){throw 'Expected Windows 10 Mobile ARM device'}
-if([int]($os.OsVersion.Split('.')[0]) -lt 15063){throw 'Device build is older than the app target'}
+$minimumVersion = [version]$manifest.Package.Dependencies.TargetDeviceFamily.MinVersion
+if([int]($os.OsVersion.Split('.')[0]) -lt $minimumVersion.Build){throw 'Device build is older than the app target'}
 $dependencyRoot=Join-Path $env:USERPROFILE '.nuget\packages'
 $framework=Join-Path $dependencyRoot 'microsoft.net.native.sharedlibrary-arm\1.7.3\tools\SharedLibrary\ret\Native\Microsoft.NET.Native.Framework.1.7.appx'
 $runtime=Join-Path $dependencyRoot 'microsoft.net.native.compiler\1.7.6\tools\Runtime\arm\Microsoft.NET.Native.Runtime.1.7.appx'

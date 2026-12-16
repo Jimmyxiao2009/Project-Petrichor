@@ -26,7 +26,15 @@ namespace Petrichor.App
   internal static bool IsDiagnosticsRunning { get; set; }
   public static event EventHandler AccountChanged;
   public static void NotifyAccountChanged() => AccountChanged?.Invoke(null, EventArgs.Empty);
-  public App() { InitializeComponent(); Suspending += OnSuspending; EnteredBackground += (s,e) => Shell.Current?.SetBackground(true); LeavingBackground += (s,e) => Shell.Current?.SetBackground(false); UnhandledException += OnUnhandled; }
+  public App() {
+   InitializeComponent();
+   Suspending += OnSuspending;
+   UnhandledException += OnUnhandled;
+   if (PlaybackService.SupportsBackgroundPlayback) {
+    EnteredBackground += (s,e) => Shell.Current?.SetBackground(true);
+    LeavingBackground += (s,e) => Shell.Current?.SetBackground(false);
+   }
+  }
   private static void LoadMegaDefaults(MegaIntegrationOptions options) {
    var needUrl = string.IsNullOrWhiteSpace(options.ApiBaseUrl);
    var needId = string.IsNullOrWhiteSpace(options.AppId);
@@ -133,7 +141,9 @@ namespace Petrichor.App
    args.Request.Data.SetData("MegaApp.ShareEnvelope", envelope.ToString(Newtonsoft.Json.Formatting.None));
    args.Request.Data.SetText("雨声 · " + _pendingShare.Title + "\n" + _pendingShare.DeepLink);
   }
-  private void OnSuspending(object sender, SuspendingEventArgs e) { /* Playback remains alive; history writes are already awaited. */ }
+  private void OnSuspending(object sender, SuspendingEventArgs e) {
+   if (!PlaybackService.SupportsBackgroundPlayback) Playback?.Pause();
+  }
   private async void OnUnhandled(object sender, UnhandledExceptionEventArgs e) { e.Handled=true; Shell.Current?.Notify("出现错误，请重试当前操作。"); await LogAsync(e.Exception); }
   public static async Task LogAsync(Exception error) { try { var file=await ApplicationData.Current.LocalFolder.CreateFileAsync("errors.log",CreationCollisionOption.OpenIfExists); await FileIO.AppendTextAsync(file, DateTimeOffset.UtcNow.ToString("o")+" "+error.GetType().Name+" "+error.HResult+Environment.NewLine); } catch { } }
  }

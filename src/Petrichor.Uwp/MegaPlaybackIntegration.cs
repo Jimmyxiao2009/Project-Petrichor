@@ -36,7 +36,7 @@ namespace Petrichor.Uwp
             settings["megaDeviceId"] = _deviceId;
             _playback.TrackChanged += OnTrackChanged;
             _playback.PlaybackStopped += OnStopped;
-            _playback.Player.PlaybackSession.PlaybackStateChanged += OnPlaybackStateChanged;
+            _playback.PlaybackStateChanged += OnPlaybackStateChanged;
         }
 
         public event EventHandler<MegaIntegrationErrorEventArgs> Error;
@@ -45,7 +45,7 @@ namespace Petrichor.Uwp
 
         private async void OnTrackChanged(object sender, EventArgs args)
         {
-            _stopped = _playback.Player.Source == null;
+            _stopped = !_playback.HasSource;
             await SynchronizeSafelyAsync();
         }
 
@@ -55,9 +55,9 @@ namespace Petrichor.Uwp
             await SynchronizeSafelyAsync();
         }
 
-        private async void OnPlaybackStateChanged(Windows.Media.Playback.MediaPlaybackSession sender, object args)
+        private async void OnPlaybackStateChanged(object sender, EventArgs args)
         {
-            if (sender.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing) _stopped = false;
+            if (_playback.IsPlaying) _stopped = false;
             await SynchronizeSafelyAsync();
         }
 
@@ -83,8 +83,7 @@ namespace Petrichor.Uwp
                     return;
                 }
 
-                var state = _playback.Player.PlaybackSession.PlaybackState;
-                var playing = state == Windows.Media.Playback.MediaPlaybackState.Playing;
+                var playing = _playback.IsPlaying;
                 if (_trackId != track.Id)
                 {
                     await StopCoreAsync().ConfigureAwait(false);
@@ -93,7 +92,7 @@ namespace Petrichor.Uwp
                     _clientActivityId = Guid.NewGuid().ToString("N");
                 }
 
-                if (!playing && state != Windows.Media.Playback.MediaPlaybackState.Paused) return;
+                if (!playing && !_playback.IsPaused) return;
                 if (!playing && _activityId == null) { StopHeartbeat(); return; }
                 if (playing && _heartbeat == null)
                     _heartbeat = ThreadPoolTimer.CreatePeriodicTimer(OnHeartbeat, TimeSpan.FromSeconds(30));
@@ -278,7 +277,7 @@ namespace Petrichor.Uwp
             _playback.TrackChanged -= OnTrackChanged;
             _playback.PlaybackStopped -= OnStopped;
             _ = StopAsync();
-            _playback.Player.PlaybackSession.PlaybackStateChanged -= OnPlaybackStateChanged;
+            _playback.PlaybackStateChanged -= OnPlaybackStateChanged;
             StopHeartbeat();
         }
     }

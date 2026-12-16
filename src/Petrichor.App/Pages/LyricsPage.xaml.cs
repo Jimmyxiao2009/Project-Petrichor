@@ -22,7 +22,7 @@ using System;using System.Linq;using System.Collections.Generic;using System.Com
   }
   private async void Changed(object s,EventArgs e)=>await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal,async()=>await ExecuteAsync(FetchAsync));
   public void UpdatePosition(){
-   int index=LrcParser.FindActive(lyrics,App.Playback.Player.PlaybackSession.Position);if(index==active)return;
+   int index=LrcParser.FindActive(lyrics,App.Playback.Position);if(index==active)return;
    if(active>=0&&active<views.Count)views[active].Active=false;active=index;
    if(active>=0&&active<views.Count){views[active].Active=true;Lines.ScrollIntoView(Lines.Items[Math.Max(0,index-2)],ScrollIntoViewAlignment.Leading);}
   }

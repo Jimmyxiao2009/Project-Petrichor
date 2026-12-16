@@ -1,10 +1,10 @@
 # UWP 接入
 
-`src/Petrichor.App` 是实际可运行的原生 UWP 宿主，最低版本 10.0.15063.0；`Petrichor.sln` 提供 Debug/x86 与 Release/ARM 配置。所有页面使用 XAML Frame、Pivot、ListView、GridView 与原生输入控件。
+`src/Petrichor.App` 是实际可运行的原生 UWP 宿主，最低版本 10.0.10240.0；`Petrichor.sln` 提供 Debug/x86 与 Release/ARM 配置。所有页面使用 XAML Frame、Pivot、ListView、GridView 与原生输入控件。
 
 ## 服务生命周期
 
-App 持有一份 NeteaseClient、PlaybackService 与 LibraryStore。页面退出取消页面请求，播放器跨页面保留。后台停止歌词/UI 时钟，媒体播放依靠清单中的 backgroundMediaPlayback 能力与 MediaPlayer 的系统媒体集成。
+App 持有一份 NeteaseClient、PlaybackService 与 LibraryStore。页面退出取消页面请求，播放器跨页面保留。10240 至 14392 使用挂在 Shell 上的 MediaElement 前台播放，应用挂起时暂停。14393 及以上通过 backgroundMediaPlayback 和 MediaPlayer 支持后台播放，后台停止歌词/UI 时钟。
 
 ```csharp
 var api = new NeteaseClient(new WindowsCryptoProvider(), new VaultSessionStore());
@@ -25,7 +25,7 @@ LoginPage 使用 QRCoder 1.4.3 在本机把真实 challenge.LoginUrl 编成 PNG�
 
 ## 播放与布局
 
-MediaPlayer.CommandManager 保持系统控制启用；Next/Previous 由 PlaybackService 处理，默认系统命令处理播放与暂停。每次切歌重新获取音源，恢复过期 URL 时再次请求。权限不足会显示错误；试听片段显示试听说明。
+在 14393 及以上系统中，MediaPlayer.CommandManager 保持系统控制启用，Next/Previous 由 PlaybackService 处理，默认系统命令处理播放与暂停。每次切歌重新获取音源，恢复过期 URL 时再次请求。权限不足会显示错误；试听片段显示试听说明。
 
 歌词使用原文/译文时间戳匹配和 LrcParser.FindActive，同步高亮滚动；点击歌词可跳转。歌单按 TrackIds 分页取详情并保持原始顺序。歌单播放按钮明确只播放已加载曲目。
 

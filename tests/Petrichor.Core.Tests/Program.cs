@@ -70,6 +70,17 @@ internal static class Program {
         Check(queue.MoveNext() && queue.Index == 0 && queue.MoveNext(true) && queue.Index == 1, "Repeat-one distinguishes song end from user next");
         queue.Repeat = RepeatMode.Off; Check(!queue.MoveNext() && queue.Index == 1, "Queue stops at end without indexing past bounds");
         queue.Repeat = RepeatMode.All; Check(queue.MoveNext() && queue.Index == 0 && queue.MovePrevious() && queue.Index == 1, "Repeat-all wraps both directions");
+        queue.Shuffle = true;
+        queue.Repeat = RepeatMode.One;
+        Check(queue.Mode == PlaybackMode.RepeatOne, "Legacy repeat-one takes precedence over shuffle");
+        queue.Mode = PlaybackMode.Shuffle;
+        Check(queue.Index == 1 && queue.MoveNext() && queue.Index == 0, "Shuffle clears repeat-one and moves to a different track");
+        queue.Mode = PlaybackMode.Sequential;
+        Check(!queue.Shuffle && queue.MoveNext() && !queue.MoveNext(), "Sequential clears shuffle and stops at the end");
+        queue.Mode = PlaybackMode.RepeatAll;
+        Check(queue.MoveNext() && queue.Index == 0, "Switching to repeat-all wraps at the end");
+        queue.Mode = PlaybackMode.RepeatOne;
+        Check(queue.MoveNext() && queue.Index == 0 && queue.MoveNext(true) && queue.Index == 1, "Repeat-one still allows manual next");
         queue.Replace(Array.Empty<Track>()); Check(queue.Current == null && !queue.MoveNext(), "Empty queue is safe");
         var fake = new FakeHandler(); var store = new MemorySessionStore(); using var client = new NeteaseClient(crypto, store, fake);
         fake.Bodies.Enqueue("{\"code\":200,\"result\":{\"songCount\":60,\"songs\":[{\"id\":5000000001,\"name\":\"雨\",\"ar\":[{\"id\":3,\"name\":\"歌手\"}],\"al\":{\"id\":4,\"picUrl\":\"https://example.com/cover.jpg\"},\"dt\":12345}]}}");

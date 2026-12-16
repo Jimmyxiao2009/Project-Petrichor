@@ -32,12 +32,30 @@ namespace Petrichor.Core
         }
     }
     public enum RepeatMode { Off, All, One }
+    public enum PlaybackMode { Sequential, RepeatAll, RepeatOne, Shuffle }
     public sealed class PlaybackQueue
     {
         private readonly List<Track> tracks = new List<Track>(); private readonly Random random = new Random();
         public IReadOnlyList<Track> Tracks => tracks.AsReadOnly(); public int Index { get; private set; } = -1;
         public Track Current => Index >= 0 && Index < tracks.Count ? tracks[Index] : null;
-        public RepeatMode Repeat { get; set; } public bool Shuffle { get; set; }
+        public RepeatMode Repeat { get; set; }
+        public bool Shuffle { get; set; }
+        public PlaybackMode Mode
+        {
+            get
+            {
+                // Older settings allowed both flags. Match MoveNext's behavior at track end.
+                if (Repeat == RepeatMode.One) return PlaybackMode.RepeatOne;
+                if (Shuffle) return PlaybackMode.Shuffle;
+                return Repeat == RepeatMode.All ? PlaybackMode.RepeatAll : PlaybackMode.Sequential;
+            }
+            set
+            {
+                Shuffle = value == PlaybackMode.Shuffle;
+                Repeat = value == PlaybackMode.RepeatOne ? RepeatMode.One
+                    : value == PlaybackMode.RepeatAll ? RepeatMode.All : RepeatMode.Off;
+            }
+        }
         public void Replace(IEnumerable<Track> items, int start = 0) {
             if (items == null) throw new ArgumentNullException(nameof(items)); var next = new List<Track>(items);
             if (next.Count != 0 && (start < 0 || start >= next.Count)) throw new ArgumentOutOfRangeException(nameof(start));

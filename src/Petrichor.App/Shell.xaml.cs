@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using Windows.Media.Playback;
 using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -27,7 +26,8 @@ namespace Petrichor.App {
   public Shell() {
    InitializeComponent(); Current=this; SizeChanged+=(s,e)=>UpdateControlsVisibility(); Loaded+=OnLoaded;
    App.Playback.TrackChanged+=OnTrackChanged; App.Playback.Error+=OnPlaybackError;
-   App.Playback.Player.PlaybackSession.PlaybackStateChanged+=OnPlaybackStateChanged;
+   if (App.Playback.ForegroundPlayer != null) ((Grid)Content).Children.Add(App.Playback.ForegroundPlayer);
+   App.Playback.PlaybackStateChanged+=OnPlaybackStateChanged;
    Loaded+=AttachBack;
    Unloaded+=DetachBack;
    clock.Tick+=(s,e)=>UpdatePlayback();
@@ -90,11 +90,11 @@ namespace Petrichor.App {
   private void NavigateSettings(object sender,RoutedEventArgs e) => Navigate(typeof(SettingsPage));
   private void OpenPlayer(object sender,RoutedEventArgs e) => Navigate(typeof(PlayerPage));
   private void OpenQueue(object sender,RoutedEventArgs e) => Navigate(typeof(QueuePage));
-  private async void TogglePlayback(object sender,RoutedEventArgs e) { try { if(App.Playback.Queue.Current==null) {Navigate(typeof(SearchPage));return;} if(App.Playback.Player.PlaybackSession.PlaybackState==MediaPlaybackState.Playing) App.Playback.Pause(); else await App.Playback.ResumeAsync(); } catch(Exception error) {Notify(UserMessages.For(error));await App.LogAsync(error);} }
+  private async void TogglePlayback(object sender,RoutedEventArgs e) { try { if(App.Playback.Queue.Current==null) {Navigate(typeof(SearchPage));return;} if(App.Playback.IsPlaying) App.Playback.Pause(); else await App.Playback.ResumeAsync(); } catch(Exception error) {Notify(UserMessages.For(error));await App.LogAsync(error);} }
   private async void OnTrackChanged(object sender,EventArgs e) => await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,UpdatePlayback);
-  private async void OnPlaybackStateChanged(MediaPlaybackSession sender,object args) => await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,UpdatePlayback);
+  private async void OnPlaybackStateChanged(object sender,EventArgs args) => await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,UpdatePlayback);
   private async void OnPlaybackError(object sender,Petrichor.Uwp.PlaybackErrorEventArgs e) => await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,()=>Notify("这首歌暂时无法播放，请重试或换一首。"));
-  private void UpdatePlayback() { var t=App.Playback.Queue.Current; if(t!=null) { MiniTitle.Text=t.Name;MiniArtist.Text=t.ArtistText; if(MiniCover.Tag as string!=t.Album.CoverUrl) {MiniCover.Source=MusicItem.Image(t.Album.CoverUrl);MiniCover.Tag=t.Album.CoverUrl;} } MiniPlayGlyph.Glyph=App.Playback.Player.PlaybackSession.PlaybackState==MediaPlaybackState.Playing ? "\uE769" : "\uE768"; (ContentFrame.Content as SettingsPage)?.UpdateSleep(); (ContentFrame.Content as PlayerPage)?.UpdatePosition(); (ContentFrame.Content as LyricsPage)?.UpdatePosition(); }
+  private void UpdatePlayback() { var t=App.Playback.Queue.Current; if(t!=null) { MiniTitle.Text=t.Name;MiniArtist.Text=t.ArtistText; if(MiniCover.Tag as string!=t.Album.CoverUrl) {MiniCover.Source=MusicItem.Image(t.Album.CoverUrl);MiniCover.Tag=t.Album.CoverUrl;} } MiniPlayGlyph.Glyph=App.Playback.IsPlaying ? "\uE769" : "\uE768"; (ContentFrame.Content as SettingsPage)?.UpdateSleep(); (ContentFrame.Content as PlayerPage)?.UpdatePosition(); (ContentFrame.Content as LyricsPage)?.UpdatePosition(); }
   public void SetBackground(bool isBackground) { if(isBackground) clock.Stop(); else {clock.Start();UpdatePlayback();} }
  }
 }

@@ -11,12 +11,7 @@
       </ComboBox>
       <TextBlock Text="无损需账号和曲目支持。播放器会显示实际音质，无法获取无损时尝试普通音质。" TextWrapping="Wrap" Foreground="{StaticResource SecondaryText}" FontSize="11" Margin="0,8,0,0" />
       <TextBlock Text="播放方式" Style="{StaticResource SectionTitle}" />
-      <ComboBox x:Name="Repeat" HorizontalAlignment="Stretch" SelectionChanged="RepeatChanged">
-        <ComboBoxItem Content="顺序播放" />
-        <ComboBoxItem Content="列表循环" />
-        <ComboBoxItem Content="单曲循环" />
-      </ComboBox>
-      <ToggleSwitch x:Name="Shuffle" Header="随机播放" Toggled="ShuffleChanged" Margin="0,14,0,0" />
+      <base:PlaybackModePicker HorizontalAlignment="Stretch" />
       <TextBlock Text="睡眠定时" Style="{StaticResource SectionTitle}" />
       <Button x:Name="Sleep" Content="设置定时" HorizontalAlignment="Stretch" Click="SleepClick" MinHeight="44"/>
       <TextBlock Text="下载位置" Style="{StaticResource SectionTitle}" />

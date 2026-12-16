@@ -57,20 +57,20 @@ using System;using System.Linq;using System.Threading.Tasks;using Petrichor.Core
    finally{if(IsCurrent&&shown==track.Id)Like.IsEnabled=true;}
   }
   public void UpdatePosition(){
-   var t=App.Playback.Queue.Current;var session=App.Playback.Player.PlaybackSession;
+   var t=App.Playback.Queue.Current;var session=App.Playback;
    if(t!=null&&shown!=t.Id){shown=t.Id;lines=null;requested=0;Zoom.ChangeView(0,0,1,true);Title.Text=t.Name;Artist.Content=t.ArtistText;AlbumButton.Content=t.Album.Name;Artist.IsEnabled=t.Artists.Any(a=>a.Id>0);AlbumButton.IsEnabled=t.Album.Id>0;Cover.Source=MusicItem.Image(t.Album.CoverUrl);if(t.Id>0)RefreshLikedAsync(t);}
    updating=true;Progress.Maximum=Math.Max(1,session.NaturalDuration.TotalSeconds);Progress.Value=Math.Min(Progress.Maximum,session.Position.TotalSeconds);updating=false;
    ShowLyrics(t,session.Position);
-   Elapsed.Text=TimeLabel(session.Position);Duration.Text=TimeLabel(session.NaturalDuration);PlayGlyph.Glyph=session.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Playing?"\uE769":"\uE768";Download.IsEnabled=AddToPlaylist.IsEnabled=ShareTrack.IsEnabled=t!=null&&t.Id>0;
+   Elapsed.Text=TimeLabel(session.Position);Duration.Text=TimeLabel(session.NaturalDuration);PlayGlyph.Glyph=session.IsPlaying?"\uE769":"\uE768";Download.IsEnabled=AddToPlaylist.IsEnabled=ShareTrack.IsEnabled=t!=null&&t.Id>0;
    var stream=App.Playback.CurrentStream;
    var quality=stream==null?"":stream.IsLossless?"无损 · "+stream.Format.ToUpperInvariant():stream.Bitrate>0?(stream.Bitrate/1000)+" kbps":stream.Format;
-   Status.Text=stream?.IsPreview==true?"正在试听 · "+quality:session.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Buffering?"正在缓冲…":quality;
+   Status.Text=stream?.IsPreview==true?"正在试听 · "+quality:session.IsBuffering?"正在缓冲…":quality;
    var timer=SleepDialog.Remaining;
    if(timer.Length>0)Status.Text=Status.Text.Length==0?timer:Status.Text+" · "+timer;
   }
   private async void SleepClick(object sender,RoutedEventArgs args) => await ExecuteAsync(SleepDialog.ShowAsync);
   private void SeekChanged(object s,Windows.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e){if(!updating&&shown!=0)App.Playback.Seek(TimeSpan.FromSeconds(e.NewValue));}
-  private async void PlayClick(object s,RoutedEventArgs e){if(App.Playback.Queue.Current==null){Shell.Current.Navigate(typeof(SearchPage));return;}await ExecuteAsync(async()=>{if(App.Playback.Player.PlaybackSession.PlaybackState==Windows.Media.Playback.MediaPlaybackState.Playing)App.Playback.Pause();else await App.Playback.ResumeAsync();});}
+  private async void PlayClick(object s,RoutedEventArgs e){if(App.Playback.Queue.Current==null){Shell.Current.Navigate(typeof(SearchPage));return;}await ExecuteAsync(async()=>{if(App.Playback.IsPlaying)App.Playback.Pause();else await App.Playback.ResumeAsync();});}
   private async void PreviousClick(object s,RoutedEventArgs e)=>await ExecuteAsync(App.Playback.PreviousAsync);
   private async void NextClick(object s,RoutedEventArgs e)=>await ExecuteAsync(App.Playback.NextAsync);
   private void LyricsClick(object s,RoutedEventArgs e)=>Shell.Current.Navigate(typeof(LyricsPage));

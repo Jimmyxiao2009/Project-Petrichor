@@ -1,6 +1,6 @@
 # 雨声 / Petrichor
 
-原生 **C# / UWP** 网易云音乐第三方客户端，面向 Windows 10 Mobile 15063 及以上。直接使用 HTTPS 和 WEAPI 访问网易云；手机端不依赖 Node.js 或独立 API 网关。
+原生 **C# / UWP** 网易云音乐第三方客户端，面向 Windows 10 及 Windows 10 Mobile，最低系统版本为 10.0.10240.0。直接使用 HTTPS 和 WEAPI 访问网易云；手机端不依赖 Node.js 或独立 API 网关。
 
 ## 运行应用
 
@@ -8,7 +8,7 @@
 
 - 本机：Debug / x86，已在这台 Windows 11 电脑注册、启动并测试。
 - Windows 10 Mobile：Release / ARM，使用 .NET Native；已成功构建 ARM AppX，尚未部署到手机真机。
-- 应用最低版本为 15063，业务库保持 .NET Standard 1.4，避免引入手机不支持的 .NET Standard 2.0 API。
+- 使用 Windows SDK 15063 编译，最低 API 版本为 10240。低于 14393 的系统使用 MediaElement 前台播放，14393 及以上使用 MediaPlayer，支持后台播放和系统媒体控制。
 
 ```powershell
 msbuild Petrichor.sln /restore /t:Build /p:Configuration=Debug /p:Platform=x86
@@ -27,7 +27,7 @@ msbuild Petrichor.sln /restore /t:Build /p:Configuration=Release /p:Platform=ARM
 
 原生 XAML 包含发现、搜索、扫码登录、歌手、专辑、歌单广场、歌单详情、我的、账号收藏、播放器、同步歌词、队列和设置，共 13 页。首页按要求移除了 Hero 横幅，直接呈现四个入口和推荐歌单。
 
-搜索支持单曲、歌单、歌手与专辑；歌单可分页加载，「播放全部」会读取完整歌单后建立播放队列。扫码二维码在本机生成，授权状态保存在 PasswordVault。播放支持原生 MediaPlayer、系统媒体控制、上一首/下一首、进度跳转、循环、随机和睡眠定时，最近播放保存在本机。音质设置应用到下一次加载音源。
+搜索支持单曲、歌单、歌手与专辑；歌单可分页加载，「播放全部」会读取完整歌单后建立播放队列。扫码二维码在本机生成，授权状态保存在 PasswordVault。在播放详情页的专辑名右侧或设置页，可选择顺序播放、列表循环、单曲循环和随机播放。播放模式与最近播放保存在本机。播放器还支持上一首/下一首、进度跳转和睡眠定时。音质设置应用到下一次加载音源。
 
 「喜欢歌曲」「收藏歌手」「收藏专辑」接入真实账号接口；需要用户扫码授权。歌单远程订阅尚未实现，原生界面没有伪造收藏成功的按钮。
 

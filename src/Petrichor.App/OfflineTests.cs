@@ -35,8 +35,8 @@ namespace Petrichor.App {
      await offline.ImportLyricsAsync(imported,lrc);Require((await offline.GetLyricsAsync(imported)).Lines.Count==2,"Imported LRC lost timestamps");
      Require((await new OfflineLibrary(client,name,http).GetLocalSongsAsync()).Any(t=>t.Id==imported.Id),"Imported track not persisted");
      using(var player=new PlaybackService(client){LocalFileResolver=offline.FindAudioAsync}){
-      await player.PlayAsync(new[]{imported});var until=DateTimeOffset.UtcNow.AddSeconds(10);while(player.Player.PlaybackSession.PlaybackState!=Windows.Media.Playback.MediaPlaybackState.Playing&&DateTimeOffset.UtcNow<until)await Task.Delay(100);
-      await Task.Delay(500);Require(player.Player.PlaybackSession.Position.TotalMilliseconds>100&&player.CurrentStream==null&&handler.Calls==1,"Local playback used network or did not advance");
+      await player.PlayAsync(new[]{imported});var until=DateTimeOffset.UtcNow.AddSeconds(10);while(!player.IsPlaying&&DateTimeOffset.UtcNow<until)await Task.Delay(100);
+      await Task.Delay(500);Require(player.Position.TotalMilliseconds>100&&player.CurrentStream==null&&handler.Calls==1,"Local playback used network or did not advance");
      }
      await offline.ClearCacheAsync();Require(await offline.FindAudioAsync(imported)!=null&&(await offline.GetLyricsAsync(imported)).Lines.Count==2,"Cache cleanup removed local music or imported lyrics");
      // The cleared online lyric entry must cause a fresh API request.

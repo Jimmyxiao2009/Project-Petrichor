@@ -23,7 +23,7 @@ namespace Mega.TestDeployment
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
             view.Settings.IsJavaScriptEnabled = false;
-            var dialog = new ContentDialog { Title = "Mega Account", Content = view, CloseButtonText = "取消" };
+            var dialog = new ContentDialog { Title = "Mega Account", Content = view, SecondaryButtonText = "取消" };
             Uri result = null;
             string failure = null;
             bool closing = false;
