@@ -1,5 +1,11 @@
 # Petrichor 与 Mega R10
 
+## 2026-12-16 正式环境迁移（`https://api.mobilecore.win`）
+
+- Release 构建默认打包 `src/Petrichor.App/MegaService.production.json` 为 `MegaService.json`，指向统一正式 API 入口 `https://api.mobilecore.win` 及既有 App ID `app-7e9847e9ec7080a7`。
+- 不再注入 `MegaTestIssuer.cer`，也不再使用自签名 `103.236.91.136:6680`；生产 HTTPS 依赖系统公开受信任根证书与 `WebAuthenticationBroker` 授权。
+- 从旧内测版（如 `0.3.3.12`）升级时，`App` 与 `MegaSession` 会自动将已保存的 `https://103.236.91.136:6680` 设置与 PasswordVault `TokenRecord.Authority` 原位迁移至 `https://api.mobilecore.win`，保留已登录状态、歌单与本地下载。
+
 ## 2026-12-13 外部内测 0.3.3.6
 
 本轮以远端 main 6947eee 及集成分支 266eade 为基础。远端 Windows 项目未找到用户描述的无损版，以下是新增实现，未覆盖其他设备上未推送的代码。

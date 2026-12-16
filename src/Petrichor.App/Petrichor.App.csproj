@@ -17,6 +17,9 @@
  <ItemGroup><ProjectReference Include="..\Petrichor.Core\Petrichor.Core.csproj"><Project>{3B8D2524-C175-450A-B125-A3976EB405C9}</Project><Name>Petrichor.Core</Name><AdditionalProperties>Platform=AnyCPU</AdditionalProperties></ProjectReference><ProjectReference Include="..\Petrichor.Uwp\Petrichor.Uwp.csproj"><Project>{9C45954E-6F88-4986-96F6-F245437DB487}</Project><Name>Petrichor.Uwp</Name><AdditionalProperties>Platform=AnyCPU</AdditionalProperties></ProjectReference></ItemGroup>
  <ItemGroup><PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="6.2.14" /><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /><PackageReference Include="QRCoder" Version="1.4.3" /></ItemGroup>
  <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
+ <PropertyGroup Condition="'$(MegaServiceConfig)' == '' And '$(Configuration)' == 'Release'">
+  <MegaServiceConfig>MegaService.production.json</MegaServiceConfig>
+ </PropertyGroup>
  <ItemGroup Condition="'$(MegaServiceConfig)' != ''">
   <Content Include="$(MegaServiceConfig)" Link="MegaService.json" />
  </ItemGroup>

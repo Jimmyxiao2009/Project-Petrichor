@@ -147,6 +147,10 @@ queue.Replace(new[]{new Track{Id=1},new Track{Id=4}});queue.InsertNext(new[]{new
         fake.Bodies.Enqueue(@"{'code':200,'data':[{'id':4,'url':null}]}");
         fake.Bodies.Enqueue(@"{'code':200,'data':[{'id':4,'url':null}]}");
         await ExpectApi(() => client.GetStreamAsync(4,AudioQuality.Lossless), 403, "Unavailable fallback remains denied");
+        Check(MegaPetrichorAdapter.DefaultProductionApiBaseUrl == "https://api.mobilecore.win", "Mega production default URL");
+        Check(MegaPetrichorAdapter.IsLegacyEndpoint("https://103.236.91.136:6680/"), "Detect legacy IP:6680 endpoint");
+        Check(MegaPetrichorAdapter.MigrateLegacyApiBaseUrl("https://103.236.91.136:6680") == "https://api.mobilecore.win", "Migrate legacy endpoint to production");
+        Check(MegaPetrichorAdapter.MigrateLegacyApiBaseUrl("http://127.0.0.1:5312") == "http://127.0.0.1:5312", "Preserve local dev loopback URL");
         Console.WriteLine($"All {count} checks passed.");
         if(args.Contains("--media-check")){
             using var probe = new NeteaseClient(new LiveCrypto(),new MemorySessionStore());

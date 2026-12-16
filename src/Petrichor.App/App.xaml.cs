@@ -28,21 +28,29 @@ namespace Petrichor.App
   public static void NotifyAccountChanged() => AccountChanged?.Invoke(null, EventArgs.Empty);
   public App() { InitializeComponent(); Suspending += OnSuspending; EnteredBackground += (s,e) => Shell.Current?.SetBackground(true); LeavingBackground += (s,e) => Shell.Current?.SetBackground(false); UnhandledException += OnUnhandled; }
   private static void LoadMegaDefaults(MegaIntegrationOptions options) {
-   if (!string.IsNullOrWhiteSpace(options.ApiBaseUrl) || !string.IsNullOrWhiteSpace(options.AppId)) return;
+   var needUrl = string.IsNullOrWhiteSpace(options.ApiBaseUrl);
+   var needId = string.IsNullOrWhiteSpace(options.AppId);
+   if (!needUrl && !needId) return;
    var path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path,"MegaService.json");
-   if (!System.IO.File.Exists(path)) return;
-   try {
-    var config = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(path));
-    var address = config.Value<string>("baseUrl");
-    var id = config.Value<string>("appId");
-    if (!Uri.TryCreate(address,UriKind.Absolute,out var uri) || uri.Scheme!="https" ||
-        uri.UserInfo.Length!=0 || uri.Query.Length!=0 || uri.Fragment.Length!=0 ||
-        uri.AbsolutePath!="/" || string.IsNullOrWhiteSpace(id)) return;
-    options.ApiBaseUrl = uri.AbsoluteUri.TrimEnd('/');
-    options.AppId = id;
-   } catch (Exception error) when (error is System.IO.IOException || error is UnauthorizedAccessException ||
-       error is Newtonsoft.Json.JsonException || error is InvalidCastException) {
-    _ = LogAsync(error);
+   if (System.IO.File.Exists(path)) {
+    try {
+     var config = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(path));
+     var address = config.Value<string>("baseUrl");
+     var id = config.Value<string>("appId");
+     if (needUrl && Uri.TryCreate(address,UriKind.Absolute,out var uri) && uri.Scheme=="https" &&
+         uri.UserInfo.Length==0 && uri.Query.Length==0 && uri.Fragment.Length==0 && uri.AbsolutePath=="/") {
+      options.ApiBaseUrl = MegaPetrichorAdapter.MigrateLegacyApiBaseUrl(uri.AbsoluteUri);
+     }
+     if (needId && !string.IsNullOrWhiteSpace(id)) {
+      options.AppId = id.Trim();
+     }
+    } catch (Exception error) when (error is System.IO.IOException || error is UnauthorizedAccessException ||
+        error is Newtonsoft.Json.JsonException || error is InvalidCastException) {
+     _ = LogAsync(error);
+    }
+   }
+   if (string.IsNullOrWhiteSpace(options.ApiBaseUrl)) {
+    options.ApiBaseUrl = MegaPetrichorAdapter.DefaultProductionApiBaseUrl;
    }
   }
   private void EnsureWindow() {
@@ -53,10 +61,15 @@ namespace Petrichor.App
     if(settings.ContainsKey("quality")) Playback.Quality=(AudioQuality)(int)settings["quality"];
     if(settings.ContainsKey("repeat")) Playback.Queue.Repeat=(RepeatMode)(int)settings["repeat"];
     if(settings.ContainsKey("shuffle")) Playback.Queue.Shuffle=(bool)settings["shuffle"];
+    var rawMegaApiBase = settings.ContainsKey("megaApiBase") ? (string)settings["megaApiBase"] : "";
+    var migratedMegaApiBase = MegaPetrichorAdapter.MigrateLegacyApiBaseUrl(rawMegaApiBase);
+    if (!string.Equals(rawMegaApiBase, migratedMegaApiBase, StringComparison.Ordinal)) {
+     settings["megaApiBase"] = migratedMegaApiBase;
+    }
     MegaOptions = new MegaIntegrationOptions {
      ShareActivity = settings.ContainsKey("megaActivity") && (bool)settings["megaActivity"],
      Enabled = settings.ContainsKey("megaEnabled") && (bool)settings["megaEnabled"],
-     ApiBaseUrl = settings.ContainsKey("megaApiBase") ? (string)settings["megaApiBase"] : "",
+     ApiBaseUrl = migratedMegaApiBase,
      AppId = settings.ContainsKey("megaAppId") ? (string)settings["megaAppId"] : "",
      AllowInsecureTransport = settings.ContainsKey("megaAllowHttp") && (bool)settings["megaAllowHttp"]
     };

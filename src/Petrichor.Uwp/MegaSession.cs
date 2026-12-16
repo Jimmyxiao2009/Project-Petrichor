@@ -30,15 +30,28 @@ namespace Petrichor.Uwp
 
         public MegaIntegrationOptions Options { get; }
 
-        private string Authority => Options.ApiBaseUrl?.TrimEnd('/') + "|" + Options.AppId;
+        private string Authority => MegaPetrichorAdapter.MigrateLegacyApiBaseUrl(Options.ApiBaseUrl)?.TrimEnd('/') + "|" + Options.AppId;
 
         public bool IsSignedIn => _token != null && _token.Authority == Authority;
 
         public async Task<bool> RestoreAsync()
         {
+            if (MegaPetrichorAdapter.IsLegacyEndpoint(Options.ApiBaseUrl))
+            {
+                Options.ApiBaseUrl = MegaPetrichorAdapter.DefaultProductionApiBaseUrl;
+            }
             if (!Options.Enabled || string.IsNullOrWhiteSpace(Options.ApiBaseUrl)) return false;
             EnsureConfigured();
             _token = ReadVault<TokenRecord>(TokenResource);
+            if (_token != null && !string.Equals(_token.Authority, Authority, StringComparison.Ordinal))
+            {
+                var migrated = MigrateLegacyAuthority(_token.Authority);
+                if (string.Equals(migrated, Authority, StringComparison.Ordinal))
+                {
+                    _token.Authority = Authority;
+                    WriteVault(TokenResource, _token);
+                }
+            }
             if (!IsSignedIn) { _token = null; return false; }
             try
             {
@@ -358,6 +371,16 @@ namespace Petrichor.Uwp
             catch (Exception exception) when ((uint)exception.HResult == 0x80070490 || (uint)exception.HResult == 0x80070525)
             {
             }
+        }
+
+        private static string MigrateLegacyAuthority(string tokenAuthority)
+        {
+            if (string.IsNullOrEmpty(tokenAuthority)) return tokenAuthority;
+            var sep = tokenAuthority.IndexOf('|');
+            if (sep <= 0) return tokenAuthority;
+            var origin = tokenAuthority.Substring(0, sep);
+            var appId = tokenAuthority.Substring(sep + 1);
+            return MegaPetrichorAdapter.MigrateLegacyApiBaseUrl(origin) + "|" + appId;
         }
 
         private sealed class TokenRecord

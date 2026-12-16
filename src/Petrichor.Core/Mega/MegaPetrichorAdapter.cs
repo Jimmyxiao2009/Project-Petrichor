@@ -17,11 +17,38 @@ namespace Petrichor.Core.Mega
     /// <summary>Builds only user-authorized, non-sensitive Petrichor integration payloads.</summary>
     public sealed class MegaPetrichorAdapter
     {
+        public const string DefaultProductionApiBaseUrl = "https://api.mobilecore.win";
+        public const string LegacyTestApiBaseUrl = "https://103.236.91.136:6680";
+        public const string DefaultProductionAppId = "app-7e9847e9ec7080a7";
+
         private readonly MegaIntegrationOptions _options;
 
         public MegaPetrichorAdapter(MegaIntegrationOptions options)
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
+        }
+
+        public static bool IsLegacyEndpoint(string address)
+        {
+            var trimmed = (address ?? string.Empty).Trim().TrimEnd('/');
+            if (string.IsNullOrEmpty(trimmed) || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+            {
+                return false;
+            }
+
+            return string.Equals(uri.Host, "103.236.91.136", StringComparison.OrdinalIgnoreCase) &&
+                   uri.Port == 6680;
+        }
+
+        public static string MigrateLegacyApiBaseUrl(string address)
+        {
+            var trimmed = (address ?? string.Empty).Trim().TrimEnd('/');
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                return string.Empty;
+            }
+
+            return IsLegacyEndpoint(trimmed) ? DefaultProductionApiBaseUrl : trimmed;
         }
 
         public bool CanCreatePayload => _options.Enabled && !string.IsNullOrWhiteSpace(_options.AppId);
